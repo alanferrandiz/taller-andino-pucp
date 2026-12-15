@@ -1,2 +1,17 @@
-# taller-andino-pucp
-Proyecto de muestra: Building Cloud Business Applications. App web, Azure SQL, Microsoft Fabric y Power BI. Datos ficticios.
+# Taller Andino
+
+Proyecto de muestra del curso **Building Cloud Business Applications** (PUCP, Diplomatura en Business Analytics). La empresa y los datos son ficticios.
+
+**Portafolio:** https://alanferrandiz.github.io/taller-andino-pucp/
+
+Un cliente registra una orden en la app, Azure SQL la guarda, Microsoft Fabric la lleva a un data warehouse y Power BI muestra si el taller llega a su meta de ticket promedio.
+
+| Carpeta | Contenido |
+|---|---|
+| `app/` | Aplicación web en Python (Flask) y su guía de inicio |
+| `app/sql/` | Tablas, datos de prueba y el indicador en T-SQL y DAX |
+| `app/fabric/` | Procedimientos del warehouse, notebook de correos y código del informe |
+| `app/logic_app/` | Esquema del disparador de Azure Logic Apps |
+| `docs/` | Portafolio publicado en GitHub Pages |
+
+Las claves van en `configuracion.env`, que no se sube al repositorio.
