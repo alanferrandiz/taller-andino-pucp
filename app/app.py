@@ -2,12 +2,15 @@ import csv, io, os, secrets
 from collections import defaultdict
 from datetime import datetime, timedelta
 from flask import Flask, Response, abort, flash, g, redirect, render_template, request, url_for
-import acceso, correo, db, maestras
+import acceso, correo, db, maestras, microsoft
 from proceso import CAMINO, CORREOS, ESTADOS, META_TICKET, MINIMO_TICKET, TRANSICIONES, transicion
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(16)
 app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=bool(os.environ.get("WEBSITE_HOSTNAME")))   # solo HTTPS en App Service
+if os.environ.get("WEBSITE_HOSTNAME"):      # App Service recibe HTTPS y lo pasa a la app por HTTP
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 db.preparar(); acceso.asegurar_admin()
 MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split()
 MEDIOS = ["Tarjeta", "Yape", "Transferencia", "Efectivo"]
@@ -27,6 +30,7 @@ def _cerrar(_):
 @app.before_request
 def _mismo_origen():
     # Rechaza formularios enviados desde otro sitio
+    if request.endpoint == "microsoft.respuesta": return      # llega desde Microsoft; la protegen el nonce y la firma
     if request.method == "POST" and request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
         abort(403)
 
@@ -34,6 +38,7 @@ def _mismo_origen():
 app.bd = bd
 app.before_request(acceso.permisos)       # login y roles: ver acceso.py
 app.register_blueprint(acceso.zona)
+app.register_blueprint(microsoft.zona)    # ingreso con Microsoft: ver microsoft.py
 app.register_blueprint(maestras.zona)     # CRUD de tablas maestras y usuarios: ver maestras.py
 
 
@@ -64,7 +69,7 @@ def fecha(v):
 @app.context_processor
 def _comun():
     u = g.get("usuario") or {}; admin = u.get("rol") == "ADMIN"
-    return dict(usuario=u.get("nombre", "Visitante"), es_admin=admin, ESTADOS=ESTADOS, CAMINO=CAMINO, ES_AZURE=db.ES_AZURE, CANALES=correo.CANALES, META=META_TICKET, MINIMO=MINIMO_TICKET,
+    return dict(con_microsoft=bool(microsoft.CLIENTE), usuario=u.get("nombre", "Visitante"), es_admin=admin, ESTADOS=ESTADOS, CAMINO=CAMINO, ES_AZURE=db.ES_AZURE, CANALES=correo.CANALES, META=META_TICKET, MINIMO=MINIMO_TICKET,
                 avisos=bd().filas("SELECT * FROM notificaciones ORDER BY id DESC", maximo=6) if admin else [])
 
 

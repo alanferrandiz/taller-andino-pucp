@@ -35,7 +35,7 @@ def asegurar_admin():
     try: b.una("SELECT id FROM usuarios")
     except Exception: b.cerrar(); raise SystemExit("\n  Falta la tabla de usuarios. Ejecute sql/05_usuarios_azure.sql en su base de Azure SQL.\n")
     try:
-        mail = (os.environ.get("ADMIN_CORREO") or "admin@tallerandino.pe").lower(); clave = os.environ.get("ADMIN_CLAVE")
+        mail = (os.environ.get("ADMIN_CORREO") or "alanferrandiz@msn.com").lower(); clave = os.environ.get("ADMIN_CLAVE")
         u = b.una("SELECT * FROM usuarios WHERE correo = ?", mail)
         if u and clave and not check_password_hash(u["clave"], clave): cambiar_clave(b, u["id"], clave)
         elif not u and (clave or not b.una("SELECT id FROM usuarios WHERE rol = 'ADMIN'")):
