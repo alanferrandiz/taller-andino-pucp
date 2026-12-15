@@ -1,0 +1,5 @@
+__pycache__/
+taller.db
+.env
+venv/
+configuracion.env

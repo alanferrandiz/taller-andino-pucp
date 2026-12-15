@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "para":    { "type": "string" },
+    "asunto":  { "type": "string" },
+    "mensaje": { "type": "string" },
+    "html":    { "type": "string" },
+    "orden":   { "type": "integer" },
+    "evento":  { "type": "string" }
+  },
+  "required": ["para", "asunto", "html"]
+}

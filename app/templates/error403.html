@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block t %}Sin acceso{% endblock %}{% block c %}<h1>Esta sección es solo para el administrador</h1><p class="sub">Su cuenta puede crear órdenes y ver las suyas.</p><a class="btn" href="{{ url_for('mi_cuenta') if g.usuario and g.usuario.rol=='CLIENTE' else url_for('acceso.entrar') }}">Ir a mi cuenta</a>{% endblock %}
