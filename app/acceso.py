@@ -5,6 +5,7 @@ ASESOR  atiende en el taller: busca o registra clientes, crea órdenes y las ava
 
 Solo se entra con Microsoft: la app no guarda ni pide contraseñas.
 El cliente no entra a la app: siempre lo registra un asesor, como indica el diagrama.
+El administrador puede ver la app como un asesor: mientras dura, tiene solo los permisos de ese rol.
 La regla es «cerrado por defecto»: una ruta que no está en PUBLICAS ni en DEL_ASESOR exige ADMIN.
 """
 import os
@@ -13,7 +14,7 @@ import db
 
 PUBLICAS = {"static", "acceso.entrar"}
 DEL_ASESOR = {"proceso", "clientes", "nueva", "crear", "ordenes", "detalle", "avanzar", "agregar_linea", "quitar_linea", "eliminar", "ver_correo",
-              "acceso.mi_usuario", "acceso.salir"}
+              "acceso.mi_usuario", "acceso.salir", "acceso.dejar_de_ver"}
 PENDIENTE = "ms:pendiente"                     # columna clave: la identidad de Microsoft, que se anota en el primer ingreso
 zona = Blueprint("acceso", __name__)
 
@@ -43,14 +44,25 @@ def asegurar_admin():
 
 def permisos():
     """Corre antes de cada pedido."""
-    g.usuario = None
+    g.usuario = g.viendo = None
     if request.endpoint == "static": return
     if session.get("uid"):
         g.usuario = current_app.bd().una("SELECT id, correo, rol, nombre, asesor_id FROM usuarios WHERE id = ?", session["uid"])
         if not g.usuario: session.clear()
+        else: aplicar_vista()
     if request.endpoint is None or request.endpoint in PUBLICAS: return
     if not g.usuario: return redirect(url_for("acceso.entrar"))
     if g.usuario["rol"] != "ADMIN" and request.endpoint not in DEL_ASESOR: abort(403)
+
+
+def aplicar_vista():
+    """Si el administrador eligió ver como un asesor, este pedido se atiende con el rol de asesor.
+    El rol real se lee de la base en cada pedido: si dejó de ser administrador, la vista termina."""
+    if not session.get("como"): return
+    a = current_app.bd().una("SELECT id, nombre FROM asesores WHERE id = ?", session["como"]) if g.usuario["rol"] == "ADMIN" else None
+    if not a: session.pop("como"); return
+    g.viendo = g.usuario                        # la cuenta real, para mostrarla en el aviso
+    g.usuario = {**g.usuario, "rol": "ASESOR", "nombre": a["nombre"], "asesor_id": a["id"]}
 
 
 def casa(u): return url_for("inicio" if u["rol"] == "ADMIN" else "clientes")
@@ -80,5 +92,21 @@ def entrar():
 def salir(): session.clear(); return redirect(url_for("acceso.entrar"))
 
 
+@zona.post("/ver-como")
+def ver_como():
+    """Solo para ADMIN: no está en DEL_ASESOR."""
+    a = current_app.bd().una("SELECT id FROM asesores WHERE id = ?", request.form.get("asesor", 0, type=int))
+    if not a: flash("Elija un asesor de la lista.", "error"); return redirect(url_for("inicio"))
+    session["como"] = a["id"]; return redirect(url_for("clientes"))
+
+
+@zona.post("/ver-como/salir")
+def dejar_de_ver():
+    session.pop("como", None); return redirect(casa(g.viendo or g.usuario))
+
+
+def lista_asesores(): return current_app.bd().filas("SELECT id, nombre FROM asesores ORDER BY nombre")
+
+
 @zona.get("/mi-usuario")
-def mi_usuario(): return render_template("mi_usuario.html")
+def mi_usuario(): return render_template("mi_usuario.html", asesores=lista_asesores() if g.usuario["rol"] == "ADMIN" else [])

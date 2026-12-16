@@ -1,0 +1,1 @@
+<form class="fila" method="post" action="{{ url_for('acceso.ver_como') }}"><label>Ver la app como<select name="asesor" required><option value="">Elegir asesor</option>{% for a in asesores %}<option value="{{ a.id }}">{{ a.nombre }}</option>{% endfor %}</select></label><button class="btn sec">Ver como asesor</button></form>

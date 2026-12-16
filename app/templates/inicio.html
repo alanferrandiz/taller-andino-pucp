@@ -1,6 +1,6 @@
-{% extends 'base.html' %}{% block t %}Inicio{% endblock %}{% block c %}<h1>¿Qué desea hacer?</h1><p class="sub">Hay {{ abiertas }} órdenes abiertas en el taller. Cada módulo indica qué tablas cambia o consulta.</p>
+{% extends 'base.html' %}{% block t %}Inicio{% endblock %}{% block c %}<div class="fila" style="justify-content:space-between"><div><h1>¿Qué desea hacer?</h1><p class="sub" style="margin-bottom:0">Hay {{ abiertas }} órdenes abiertas en el taller. Cada módulo indica qué tablas cambia o consulta.</p></div>{% include 'ver_como.html' %}</div>
 {% macro m(ep, n, d, t, cl, ico, tb=none) %}<a class="mod {{ cl }}" href="{{ url_for(ep, t=tb) if tb else url_for(ep) }}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ ico }}"/></svg></i><b>{{ n }}</b><span>{{ d }}</span><code>{{ t }}</code></a>{% endmacro %}
-<h2>El proyecto</h2><div class="mods">
+<h2 style="margin-top:22px">El proyecto</h2><div class="mods">
 {{ m('caso','Caso de negocio','La empresa, el problema, la meta y su impacto.','capa: negocio','c','M4 8h16v11H4zM9 8V5h6v3M4 13h16') }}
 {{ m('arquitectura','Arquitectura','Las cinco capas y cómo viaja cada dato.','Azure y Fabric','a','M4 4h7v6H4zM13 14h7v6h-7zM11 7h6v7') }}
 {{ m('modelo','Modelo de datos','Las tablas de origen, la estrella y su validación.','Azure SQL y TALLER_WH','b','M4 5h6v5H4zM14 5h6v5h-6zM9 15h6v5H9zM7 10v2h10v-2M12 12v3') }}

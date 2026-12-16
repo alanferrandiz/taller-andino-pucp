@@ -24,11 +24,17 @@ Sin configurar nada, la app usa la base local `taller.db`, con seis meses de dat
 
 | Rol | Qué puede hacer |
 |---|---|
-| Administrador | Todo: proyecto, órdenes, tablas maestras, usuarios, automatizaciones y reportes |
+| Administrador | Todo: proyecto, órdenes, tablas maestras, usuarios, automatizaciones y reportes. También puede ver la app como un asesor |
 | Asesor | Buscar o registrar clientes, crear órdenes y avanzarlas por el proceso |
 
 El cliente no entra a la app. Como indica el diagrama, siempre lo registra un asesor, y sigue su orden por correo.
 El administrador crea a los asesores en Usuarios. Cada uno entra con su cuenta de Microsoft.
+
+### Ver la app como asesor
+
+En Inicio o en Mi usuario, el administrador elige a un asesor y pulsa "Ver como asesor". Desde ahí ve el mismo menú y tiene los mismos permisos que ese asesor. Un aviso amarillo lo recuerda en cada pantalla, con el botón "Volver a administrador".
+
+No es una simulación: las órdenes que registre se guardan a nombre del asesor y envían sus correos. La elección vive en la sesión del navegador y no cambia la tabla `usuarios`.
 
 ## Qué mirar en el código
 

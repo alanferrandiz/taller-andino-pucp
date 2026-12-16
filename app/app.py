@@ -74,7 +74,7 @@ def fecha(v):
 @app.context_processor
 def _comun():
     u = g.get("usuario") or {}; admin = u.get("rol") == "ADMIN"
-    return dict(con_microsoft=bool(microsoft.CLIENTE), usuario=u.get("nombre", "Visitante"), es_admin=admin, ESTADOS=ESTADOS, CAMINO=CAMINO, ES_AZURE=db.ES_AZURE, CANALES=correo.CANALES, META=META_TICKET, MINIMO=MINIMO_TICKET,
+    return dict(con_microsoft=bool(microsoft.CLIENTE), usuario=u.get("nombre", "Visitante"), es_admin=admin, viendo=g.get("viendo"), ESTADOS=ESTADOS, CAMINO=CAMINO, ES_AZURE=db.ES_AZURE, CANALES=correo.CANALES, META=META_TICKET, MINIMO=MINIMO_TICKET,
                 avisos=bd().filas("SELECT * FROM notificaciones ORDER BY id DESC", maximo=6) if admin else [])
 
 
@@ -125,7 +125,7 @@ def llegar_a(orden_id, estado, quien):
 @app.get("/")
 def inicio():
     n = {f["estado"]: f["n"] for f in bd().filas("SELECT estado, COUNT(*) AS n FROM ordenes GROUP BY estado")}
-    return render_template("inicio.html", abiertas=sum(n.get(e, 0) for e in ("COTIZADA", "EN_TALLER", "LISTA", "PAGADA")))
+    return render_template("inicio.html", asesores=acceso.lista_asesores(), abiertas=sum(n.get(e, 0) for e in ("COTIZADA", "EN_TALLER", "LISTA", "PAGADA")))
 
 
 @app.get("/proceso")
