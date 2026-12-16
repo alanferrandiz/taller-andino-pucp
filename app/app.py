@@ -540,10 +540,14 @@ def hallazgos():
     return render_template("hallazgos.html", ticket=r["ticket"], con=r["con"], sin=r["sin"], mejor=a[0] if dos else None, peor=a[-1] if dos else None, rech=rech, top=top)
 
 
+# Informe publicado en la web, con datos ficticios. Para usar el suyo, defina POWERBI_EMBED_URL
+INFORME = "https://app.fabric.microsoft.com/view?r=eyJrIjoiNmEzOGVmYzMtZTNhZi00MmRlLWE1YjItMDEzMDVhZjEwOTJmIiwidCI6IjZiNGU3MzAyLWZiNDctNGRkNC05YWNkLWRlNDhjMzE5N2U4ZiIsImMiOjZ9"
+
+
 @app.get("/powerbi")
 def powerbi():
-    u = os.environ.get("POWERBI_EMBED_URL", "")
-    return render_template("powerbi.html", url=u if u.startswith("https://app.powerbi.com/") else "", control=[c[:2] for c in control()])
+    u = os.environ.get("POWERBI_EMBED_URL") or INFORME
+    return render_template("powerbi.html", url=u if u.startswith(("https://app.powerbi.com/", "https://app.fabric.microsoft.com/")) else "", control=[c[:2] for c in control()])
 
 
 if __name__ == "__main__":
