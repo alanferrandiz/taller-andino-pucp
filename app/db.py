@@ -116,6 +116,7 @@ ASESORES = [("Lucía Paredes", .80), ("Marco Salinas", .45), ("Diana Torres", .2
 
 def cargar_muestra(b, dias=167):
     """Seis meses de órdenes ficticias, siempre terminando en el día de hoy."""
+    from plantillas import POR_EVENTO
     from proceso import CORREOS
     r = random.Random(2026); fin = ahora()
     servs = [(b.insertar("servicios", nombre=n, precio=p, es_adicional=a), p, a) for n, p, a in SERVICIOS]
@@ -132,7 +133,8 @@ def cargar_muestra(b, dias=167):
         cid = b.insertar("clientes", documento=str(40000001 + i * 137), nombre=n, correo=correo,
                          telefono=f"900 000 {i+1:03d}", creado=txt(fin - timedelta(days=dias)))
         m = autos[r.randrange(8)]; placa = f"{'ABCDEFGH'[i % 8]}{'KLMNP'[i % 5]}{'RSTV'[i % 4]}-{100+i}"
-        cli.append((b.insertar("vehiculos", cliente_id=cid, placa=placa, marca=m[0], modelo=m[1], anio=r.randint(2014, 2025)), n, correo, placa))
+        auto = dict(placa=placa, marca=m[0], modelo=m[1], anio=r.randint(2014, 2025))
+        cli.append((b.insertar("vehiculos", cliente_id=cid, **auto), n, correo, auto))
 
     def abierto(f):          # el taller atiende de 8:00 a 19:00, de lunes a sábado
         if f.hour >= 19 or f.hour < 8:
@@ -140,7 +142,7 @@ def cargar_muestra(b, dias=167):
         return f + timedelta(days=1) if f.weekday() == 6 else f
 
     def orden(t, hasta=None):
-        v, n, correo, placa = r.choice(cli); a = r.choices(ases, [32, 35, 33])[0]
+        v, n, correo, auto = r.choice(cli); a = r.choices(ases, [32, 35, 33])[0]
         lista = [r.choices(princ, [30, 28, 14, 14, 6, 8])[0]]
         if r.random() < a[1]: lista += r.sample(extra, r.choice([1, 1, 2]))
         total = sum(s[1] for s in lista)
@@ -164,9 +166,8 @@ def cargar_muestra(b, dias=167):
             if e == "PAGADA":
                 b.insertar("pagos", orden_id=o, monto=total, medio=r.choice(["Tarjeta", "Yape", "Transferencia", "Efectivo"]), fecha=txt(f))
             if e in CORREOS:
-                canal, x, m = CORREOS[e]
-                b.insertar("notificaciones", orden_id=o, para=correo, asunto=x, evento=e, canal=canal, estado="SIMULADO", detalle="Dato de muestra", fecha=txt(f),
-                           mensaje=m.format(orden=o, cliente=n, placa=placa, total=f"{total:,.2f}"))
+                x, m, _ = POR_EVENTO[e]({**auto, "orden": o, "cliente": n, "asesor": a[2], "total": total, "pagado": total, "medio": "", "fecha_pago": "", "servicios": []})
+                b.insertar("notificaciones", orden_id=o, para=correo, asunto=x, evento=e, canal=CORREOS[e][0], estado="SIMULADO", detalle="Dato de muestra", fecha=txt(f), mensaje=m)
 
     inicio = (fin - timedelta(days=dias)).replace(minute=0, second=0)
     for d in range(dias + 1):
@@ -188,7 +189,9 @@ def preparar(reiniciar=False):
     b = Base(False)
     if not b.una("SELECT name FROM sqlite_master WHERE name = 'ordenes'"):
         crear_tablas(b); cargar_muestra(b); b.con.commit()
-    if not b.una("SELECT name FROM sqlite_master WHERE name = 'usuarios'"): crear_tablas(b, USUARIOS); b.con.commit()
+    u = b.una("SELECT sql FROM sqlite_master WHERE name = 'usuarios'")
+    if u and "'ASESOR'" not in u["sql"]: b.con.execute("DROP TABLE usuarios"); u = None      # versión anterior, con rol Cliente
+    if not u: crear_tablas(b, USUARIOS); b.con.commit()
     b.cerrar()
 
 

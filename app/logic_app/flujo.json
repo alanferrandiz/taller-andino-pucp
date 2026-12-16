@@ -1,0 +1,85 @@
+{
+  "location": "northcentralus",
+  "properties": {
+    "state": "Enabled",
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "La_app_avisa": {
+          "type": "Request",
+          "kind": "Http",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "para": {
+                  "type": "string"
+                },
+                "asunto": {
+                  "type": "string"
+                },
+                "mensaje": {
+                  "type": "string"
+                },
+                "html": {
+                  "type": "string"
+                },
+                "orden": {
+                  "type": "integer"
+                },
+                "evento": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "para",
+                "asunto",
+                "html"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Enviar_correo": {
+          "type": "ApiConnection",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connection": {
+                "name": "@parameters('$connections')['outlook']['connectionId']"
+              }
+            },
+            "method": "post",
+            "path": "/v2/Mail",
+            "body": {
+              "To": "@triggerBody()?['para']",
+              "Subject": "@triggerBody()?['asunto']",
+              "Body": "@triggerBody()?['html']",
+              "Importance": "Normal"
+            }
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "parameters": {
+      "$connections": {
+        "value": {
+          "outlook": {
+            "connectionId": "/subscriptions/@@SUSCRIPCION@@/resourceGroups/pucpdemo/providers/Microsoft.Web/connections/taller-andino-outlook",
+            "connectionName": "taller-andino-outlook",
+            "id": "/subscriptions/@@SUSCRIPCION@@/providers/Microsoft.Web/locations/northcentralus/managedApis/outlook"
+          }
+        }
+      }
+    }
+  }
+}

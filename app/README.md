@@ -9,10 +9,14 @@ Aplicación de muestra del curso Building Cloud Business Applications. Sigue la 
 1. Descomprima el archivo `.zip` completo. No abra la app desde dentro del zip.
 2. Instale Python desde https://www.python.org y marque "Add python.exe to PATH".
 3. Haga doble clic en `iniciar.bat`. En otro sistema: `pip install flask` y `python app.py`.
-4. Abra http://127.0.0.1:5000
+4. Abra http://localhost:5000
 
-La primera vez, la ventana negra muestra el correo y la contraseña del administrador. Para elegir usted la contraseña,
-copie `configuracion.ejemplo.env` como `configuracion.env`, complete `ADMIN_CLAVE` y reinicie.
+### Ingreso con Microsoft
+
+El botón "Ingresar con Microsoft" aparece cuando `MS_CLIENT_ID` tiene el identificador de la app registrada en Microsoft Entra ID. No usa secretos.
+En su computadora, abra `http://localhost:5000`, no `127.0.0.1`, porque esa es la dirección registrada.
+
+En su computadora, la app deja elegir entre el administrador y el asesor de muestra. Publicada en Azure, solo se entra con Microsoft.
 
 Sin configurar nada, la app usa la base local `taller.db`, con seis meses de datos.
 
@@ -21,9 +25,10 @@ Sin configurar nada, la app usa la base local `taller.db`, con seis meses de dat
 | Rol | Qué puede hacer |
 |---|---|
 | Administrador | Todo: proyecto, órdenes, tablas maestras, usuarios, automatizaciones y reportes |
-| Cliente | Crear órdenes a su nombre y ver su cuenta con sus órdenes |
+| Asesor | Buscar o registrar clientes, crear órdenes y avanzarlas por el proceso |
 
-Un cliente nuevo se registra en "Crear una cuenta". A un cliente que ya existe, el administrador le crea su usuario en Usuarios.
+El cliente no entra a la app. Como indica el diagrama, siempre lo registra un asesor, y sigue su orden por correo.
+El administrador crea a los asesores en Usuarios. Cada uno entra con su cuenta de Microsoft.
 
 ## Qué mirar en el código
 
@@ -32,7 +37,9 @@ Un cliente nuevo se registra en "Crear una cuenta". A un cliente que ya existe, 
 | `proceso.py` | El diagrama escrito como datos: estados, flechas permitidas y correos |
 | `app.py` | Las pantallas. Una orden solo avanza por las flechas de `proceso.py` |
 | `acceso.py` | El login y los permisos de cada rol |
+| `microsoft.py` | El ingreso con Microsoft (OAuth 2.0) |
 | `maestras.py` | Crear, editar y eliminar en las tablas maestras y en usuarios |
+| `plantillas.py` | Los cuatro correos: bienvenida, cotización, auto listo y comprobante |
 | `correo.py` | Los dos caminos de correo: notebook de Fabric y Logic Apps |
 | `db.py` | La conexión y los datos de muestra |
 | `sql/` | Las tablas de Azure SQL y el KPI en T-SQL y DAX |
@@ -55,10 +62,11 @@ El camino de cada uno se cambia en `CORREOS`, dentro de `proceso.py`. Sin config
 
 ### A. Azure Logic Apps (flujo `taller-andino-correos`)
 
-1. En el diseñador, elija el disparador "When a HTTP request is received" y pegue `logic_app/esquema_del_disparador.json` como esquema.
-2. Agregue la acción "Send an email (V2)" de Outlook.com, Office 365 Outlook o Gmail, e inicie sesión.
-3. En To ponga `para`, en Subject `asunto` y en Body `html`, desde el contenido dinámico.
-4. Guarde, copie la HTTP URL del disparador en `LOGIC_APP_URL` y reinicie la app.
+`logic_app/flujo.json` define el disparador HTTP y la acción que envía el correo. `logic_app/conexion.json` define la conexión con Outlook.com.
+
+1. En el portal de Azure, abra la conexión `taller-andino-outlook`, elija Edit API connection, Authorize, inicie sesión y guarde.
+2. Abra la Logic App y copie la HTTP URL del disparador.
+3. Pegue esa URL en `LOGIC_APP_URL` y reinicie la app. La URL es una clave: no la comparta ni la suba a GitHub.
 
 ### B. Notebook de Fabric
 
@@ -77,7 +85,7 @@ El camino de cada uno se cambia en `CORREOS`, dentro de `proceso.py`. Sin config
 
        az webapp config set --name taller-andino-XXXX --resource-group SU_GRUPO --startup-file "gunicorn --workers 1 --threads 4 --timeout 600 app:app"
 
-4. En Settings, Environment variables, agregue `ADMIN_CORREO`, `ADMIN_CLAVE`, `SECRET_KEY` y la cadena de Azure SQL. No suba `configuracion.env`.
+4. En Settings, Environment variables, agregue `ADMIN_CORREO`, `MS_CLIENT_ID`, `SECRET_KEY` y la cadena de Azure SQL. No suba `configuracion.env`.
 
 Sin Azure SQL, los datos vuelven a la muestra cuando la app se reinicia.
 

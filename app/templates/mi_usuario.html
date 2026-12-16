@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block t %}Mi usuario{% endblock %}{% block c %}<h1>{{ g.usuario.nombre }}</h1><p class="sub">{{ g.usuario.correo }}. Rol: {{ 'administrador' if es_admin else 'asesor' }}.</p><div class="panel"><h2>Su cuenta</h2><p style="margin:0">Usted ingresa con Microsoft. La app no guarda contraseñas.</p></div>{% endblock %}

@@ -4,7 +4,7 @@ Proyecto de muestra del curso **Building Cloud Business Applications** (PUCP, Di
 
 **Portafolio:** https://alanferrandiz.github.io/taller-andino-pucp/
 
-Un cliente registra una orden en la app, Azure SQL la guarda, Microsoft Fabric la lleva a un data warehouse y Power BI muestra si el taller llega a su meta de ticket promedio.
+Un asesor registra la orden del cliente en la app, Azure SQL la guarda, Microsoft Fabric la lleva a un data warehouse y Power BI muestra si el taller llega a su meta de ticket promedio.
 
 | Carpeta | Contenido |
 |---|---|

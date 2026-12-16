@@ -2,8 +2,8 @@ import csv, io, os, secrets
 from collections import defaultdict
 from datetime import datetime, timedelta
 from flask import Flask, Response, abort, flash, g, redirect, render_template, request, url_for
-import acceso, correo, db, maestras, microsoft
-from proceso import CAMINO, CORREOS, ESTADOS, META_TICKET, MINIMO_TICKET, TRANSICIONES, transicion
+import acceso, correo, db, maestras, microsoft, plantillas
+from proceso import AUTOMATIZACIONES, CAMINO, CORREOS, ESTADOS, INDICADORES, META_TICKET, MINIMO_TICKET, TRANSICIONES, semaforo, transicion
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(16)
@@ -46,9 +46,6 @@ app.register_blueprint(maestras.zona)     # CRUD de tablas maestras y usuarios: 
 def _sin_acceso(_): return render_template("error403.html"), 403
 
 
-def es_cliente(): return g.usuario["rol"] == "CLIENTE"
-
-
 @app.after_request
 def _sin_cache(r):
     if request.endpoint != "static": r.headers["Cache-Control"] = "no-store"
@@ -57,6 +54,14 @@ def _sin_cache(r):
 
 @app.template_filter("soles")
 def soles(v): return f"S/\u00a0{v or 0:,.0f}"
+
+
+@app.template_filter("medida")
+def medida(v, clave):
+    """Escribe el valor de un indicador con su unidad."""
+    if v is None: return "Sin datos"
+    u = INDICADORES[clave]["unidad"]
+    return soles(v) if u == "soles" else f"{v:,.0f}\u00a0%" if u == "%" else f"{v:,.1f}\u00a0h".replace(".0\u00a0h", "\u00a0h")
 
 
 @app.template_filter("fecha")
@@ -83,12 +88,19 @@ SQL_ORDENES = """SELECT o.id, o.estado, o.notas, o.ingreso, o.entrega, o.asesor_
 def la_orden(i): return bd().una(SQL_ORDENES + " WHERE o.id = ?", i) or abort(404)
 
 
+def datos_correo(i):
+    """Lo que necesitan las plantillas de correo: la orden, sus servicios y su pago."""
+    o = la_orden(i); p = bd().una("SELECT * FROM pagos WHERE orden_id = ?", i) or {}
+    return {**o, "orden": i, "pagado": p.get("monto") or o["total"], "medio": p.get("medio", ""), "fecha_pago": fecha(p.get("fecha")),
+            "servicios": bd().filas("SELECT s.nombre, d.precio FROM orden_detalle d JOIN servicios s ON s.id = d.servicio_id WHERE d.orden_id = ? ORDER BY d.id", i)}
+
+
 def avisar(orden_id, evento):
     """Guarda el correo que el proceso define para ese evento. Se envía después de confirmar la transacción."""
     if evento in CORREOS:
-        o = la_orden(orden_id); canal, asunto, m = CORREOS[evento]
-        nid = bd().insertar("notificaciones", orden_id=orden_id, para=o["correo"], asunto=asunto, evento=evento, canal=canal, estado="PENDIENTE",
-            detalle=None, fecha=db.txt(db.ahora()), mensaje=m.format(orden=orden_id, cliente=o["cliente"], placa=o["placa"], total=f"{o['total']:,.2f}"))
+        d = datos_correo(orden_id); asunto, mensaje, _ = plantillas.POR_EVENTO[evento](d)
+        nid = bd().insertar("notificaciones", orden_id=orden_id, para=d["correo"], asunto=asunto[:120], evento=evento, canal=CORREOS[evento][0], estado="PENDIENTE",
+            detalle=None, fecha=db.txt(db.ahora()), mensaje=mensaje[:500])
         g.setdefault("por_enviar", []).append(nid)
 
 
@@ -99,7 +111,7 @@ def enviar_correos():
 
 def enviar_uno(nid, canal=None):
     n = bd().una("SELECT * FROM notificaciones WHERE id = ?", nid) or abort(404); canal = canal or n["canal"]
-    estado, detalle = correo.enviar(canal, n["para"], n["asunto"], n["mensaje"], orden=n["orden_id"], evento=n["evento"])
+    estado, detalle = correo.enviar(canal, n["para"], n["asunto"], n["mensaje"], plantillas.POR_EVENTO[n["evento"]](datos_correo(n["orden_id"]))[2], orden=n["orden_id"], evento=n["evento"])
     bd().ejecutar("UPDATE notificaciones SET canal = ?, estado = ?, detalle = ? WHERE id = ?", canal, estado, detalle, nid); bd().confirmar()
     return estado, detalle
 
@@ -123,19 +135,27 @@ def proceso():
     return render_template("proceso.html", n=n)
 
 
-def mi_documento(): return bd().una("SELECT documento FROM clientes WHERE id = ?", g.usuario["cliente_id"])["documento"]
+@app.get("/clientes")
+def clientes():
+    q = request.args.get("q", "").strip(); cond, p = "", []
+    if q: cond = " WHERE c.nombre LIKE ? OR c.documento LIKE ? OR c.correo LIKE ? OR c.id IN (SELECT cliente_id FROM vehiculos WHERE placa LIKE ?)"; p = [f"%{q}%"] * 4
+    filas = bd().filas("""SELECT c.id, c.documento, c.nombre, c.correo, c.telefono,
+        (SELECT COUNT(*) FROM ordenes o JOIN vehiculos v ON v.id = o.vehiculo_id WHERE v.cliente_id = c.id) AS ordenes FROM clientes c""" + cond + " ORDER BY c.id DESC", *p, maximo=60)
+    autos = defaultdict(list)
+    for v in bd().filas("SELECT cliente_id, placa, marca, modelo FROM vehiculos"): autos[v["cliente_id"]].append(v)
+    return render_template("clientes.html", filas=filas, autos=autos, q=q, total=bd().una("SELECT COUNT(*) AS n FROM clientes")["n"])
 
 
 # ---------- Paso 1 a 3: ingreso, cliente, vehículo, requerimiento ----------
 def pantalla_nueva(datos, errores=()):
-    doc = mi_documento() if es_cliente() else (datos.get("documento") or "").strip()
+    doc = (datos.get("documento") or "").strip()
     cliente = bd().una("SELECT * FROM clientes WHERE documento = ?", doc) if doc else None
     return render_template("nueva.html", doc=doc, cliente=cliente, datos=datos, errores=errores,
         autos=bd().filas("SELECT * FROM vehiculos WHERE cliente_id = ? ORDER BY placa", cliente["id"]) if cliente else [],
         elegidos=set(datos.getlist("servicio")),
         servicios=bd().filas("SELECT * FROM servicios ORDER BY es_adicional, id"),
         asesores=bd().filas("SELECT * FROM asesores ORDER BY nombre"),
-        ejemplo=bd().una("SELECT documento FROM clientes ORDER BY id"))
+        muestra=[] if doc else bd().filas("""SELECT c.nombre, c.documento, v.placa, v.marca, v.modelo FROM clientes c JOIN vehiculos v ON v.cliente_id = c.id ORDER BY c.id""", maximo=8))
 
 
 @app.get("/ordenes/nueva")
@@ -146,7 +166,7 @@ def nueva(): return pantalla_nueva(request.args)
 def crear():
     f, b, err = request.form, bd(), []
     v = lambda k: (f.get(k) or "").strip()
-    doc = mi_documento() if es_cliente() else v("documento")     # un cliente solo crea órdenes a su nombre
+    doc = v("documento")
     cliente = b.una("SELECT * FROM clientes WHERE documento = ?", doc)
     if not doc.isdigit() or not 8 <= len(doc) <= 11: err.append("El documento debe tener entre 8 y 11 dígitos.")
     if not cliente and (not v("nombre") or not correo.valido(v("correo"))): err.append("Falta el nombre o un correo válido del cliente.")
@@ -161,10 +181,9 @@ def crear():
     ids = {int(s) for s in f.getlist("servicio") if s.isdigit()}
     servs = [s for s in b.filas("SELECT * FROM servicios") if s["id"] in ids]
     if not servs: err.append("Elija al menos un servicio.")
-    if es_cliente():    # en línea, atiende el asesor con menos órdenes abiertas
-        asesor = b.una("""SELECT a.id, a.nombre FROM asesores a LEFT JOIN ordenes o ON o.asesor_id = a.id AND o.estado NOT IN ('ENTREGADA','RECHAZADA')
-            GROUP BY a.id, a.nombre ORDER BY COUNT(o.id), a.id""")
-    else: asesor = b.una("SELECT * FROM asesores WHERE id = ?", int(v("asesor"))) if v("asesor").isdigit() else None
+    propio = g.usuario["asesor_id"] if g.usuario["rol"] == "ASESOR" else None      # el asesor atiende sus propias órdenes
+    aid = propio or (int(v("asesor")) if v("asesor").isdigit() else 0)
+    asesor = b.una("SELECT * FROM asesores WHERE id = ?", aid)
     if not asesor: err.append("Elija al asesor que atiende.")
     if err: return pantalla_nueva(f, err), 400
     t = db.txt(db.ahora())
@@ -177,26 +196,10 @@ def crear():
     for s in servs: b.insertar("orden_detalle", orden_id=oid, servicio_id=s["id"], precio=s["precio"])
     primera = b.una("SELECT COUNT(*) AS n FROM ordenes o JOIN vehiculos x ON x.id = o.vehiculo_id WHERE x.cliente_id = ?", cid)["n"] == 1
     if primera: avisar(oid, "REGISTRO")          # automatización 1: cliente nuevo
-    llegar_a(oid, "COTIZADA", "Cliente en línea" if es_cliente() else asesor["nombre"])  # automatización 2: orden generada
+    llegar_a(oid, "COTIZADA", asesor["nombre"])  # automatización 2: orden generada
     b.confirmar(); enviar_correos()
-    flash(f"Orden {oid} registrada. Se dispararon los correos de {'bienvenida y cotización' if primera else 'cotización'}." if not es_cliente() else f"Recibimos su orden {oid}. Le enviaremos la cotización por correo.")
-    return redirect(url_for("mi_orden" if es_cliente() else "detalle", i=oid))
-
-
-# ---------- Cuenta del cliente ----------
-@app.get("/mi-cuenta")
-def mi_cuenta():
-    if not es_cliente(): return redirect(url_for("inicio"))
-    c = g.usuario["cliente_id"]
-    return render_template("mi_cuenta.html", c=bd().una("SELECT * FROM clientes WHERE id = ?", c), ordenes=bd().filas(SQL_ORDENES + " WHERE c.id = ? ORDER BY o.id DESC", c),
-        autos=bd().filas("SELECT * FROM vehiculos WHERE cliente_id = ? ORDER BY placa", c))
-
-
-@app.get("/mi-cuenta/ordenes/<int:i>")
-def mi_orden(i):
-    o = bd().una(SQL_ORDENES + " WHERE o.id = ? AND c.id = ?", i, g.usuario["cliente_id"] or 0) or abort(404)    # solo las suyas
-    return render_template("mi_orden.html", o=o, eventos=bd().filas("SELECT * FROM orden_eventos WHERE orden_id = ? ORDER BY id", i),
-        lineas=bd().filas("SELECT s.nombre, d.precio FROM orden_detalle d JOIN servicios s ON s.id = d.servicio_id WHERE d.orden_id = ? ORDER BY d.id", i))
+    flash(f"Orden {oid} registrada. Se dispararon los correos de {'bienvenida y cotización' if primera else 'cotización'}.")
+    return redirect(url_for("detalle", i=oid))
 
 
 # ---------- Pasos 4 a 8: la orden avanza solo por las flechas del diagrama ----------
@@ -278,9 +281,26 @@ def eliminar(i):
 
 @app.get("/automatizaciones")
 def automatizaciones():
-    return render_template("automatizaciones.html", CORREOS=CORREOS, listo={k: correo.configurado(k) for k in correo.CANALES},
+    pagada = bd().una("SELECT MAX(orden_id) AS i FROM pagos")["i"]
+    return render_template("automatizaciones.html", CORREOS=CORREOS, autos=AUTOMATIZACIONES, pagada=pagada, listo={k: correo.configurado(k) for k in correo.CANALES},
         cuenta={f["canal"]: f["n"] for f in bd().filas("SELECT canal, COUNT(*) AS n FROM notificaciones GROUP BY canal")},
         envios=bd().filas("SELECT * FROM notificaciones ORDER BY id DESC", maximo=15))
+
+
+@app.get("/correos/<int:i>/<evento>")
+def ver_correo(i, evento):
+    """Muestra el correo tal como lo recibe el cliente o, en GERENCIA, el reporte del indicador."""
+    if evento == "GERENCIA":
+        if g.usuario["rol"] != "ADMIN": abort(403)
+        f = bd().filas("""SELECT a.nombre, COUNT(*) AS n, SUM(p.monto) AS monto FROM pagos p JOIN ordenes o ON o.id = p.orden_id JOIN asesores a ON a.id = o.asesor_id
+            WHERE p.fecha >= ? GROUP BY a.nombre""", db.txt(db.ahora() - timedelta(days=30)))
+        n, monto = sum(x["n"] for x in f), sum(x["monto"] for x in f)
+        cuerpo = plantillas.reporte_gerencia(dict(ticket=monto / n if n else 0, meta=META_TICKET, minimo=MINIMO_TICKET, ordenes=n, monto=monto,
+            asesores=sorted(((x["nombre"], x["n"], x["monto"] / x["n"]) for x in f), key=lambda x: -x[2])))[2]
+    elif evento in plantillas.POR_EVENTO: cuerpo = plantillas.POR_EVENTO[evento](datos_correo(i))[2]
+    else: abort(404)
+    r = Response(cuerpo, mimetype="text/html")
+    r.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"; return r
 
 
 @app.post("/automatizaciones/<int:nid>/<canal>")
@@ -306,6 +326,23 @@ def reiniciar():
 
 
 # ---------- Capa de presentación ----------
+def valores(dias=90, aid=None):
+    """Los cuatro indicadores del periodo, con su semáforo."""
+    b, desde = bd(), db.txt(db.ahora() - timedelta(days=dias)); cond, p = (" AND o.asesor_id = ?", [aid]) if aid else ("", [])
+    pagos = b.filas("""SELECT p.monto, o.ingreso, o.entrega, (SELECT COUNT(*) FROM orden_detalle d JOIN servicios s ON s.id = d.servicio_id
+        WHERE d.orden_id = o.id AND s.es_adicional = 1) AS extras FROM pagos p JOIN ordenes o ON o.id = p.orden_id WHERE p.fecha >= ?""" + cond, desde, *p)
+    ev = {e["estado"]: e["n"] for e in b.filas("""SELECT e.estado, COUNT(*) AS n FROM orden_eventos e JOIN ordenes o ON o.id = e.orden_id
+        WHERE e.fecha >= ? AND e.estado IN ('EN_TALLER','RECHAZADA')""" + cond + " GROUP BY e.estado", desde, *p)}
+    hora = lambda x: datetime.fromisoformat(x); n = len(pagos); dec = sum(ev.values())
+    ciclos = [(hora(x["entrega"]) - hora(x["ingreso"])).total_seconds() / 3600 for x in pagos if x["entrega"]]; con = sum(1 for x in pagos if x["extras"])
+    v = dict(ticket=(sum(x["monto"] for x in pagos), n), adicional=(con, n), aprobacion=(ev.get("EN_TALLER", 0), dec), ciclo=(sum(ciclos), len(ciclos)))
+    r = {}
+    for k, (a, d) in v.items():
+        x = (a / d * (100 if INDICADORES[k]["unidad"] == "%" else 1)) if d else None
+        r[k] = dict(INDICADORES[k], clave=k, valor=x, color=semaforo(k, x), num=a, den=d)
+    return r
+
+
 @app.get("/dashboard")
 def dashboard():
     b = bd(); ases = b.filas("SELECT * FROM asesores ORDER BY id"); aid = request.args.get("asesor", type=int)
@@ -317,7 +354,6 @@ def dashboard():
     todos = [p for p in pagos if not aid or p["asesor_id"] == aid]
     per = [p for p in todos if p["fecha"] >= desde]
     prom = lambda l: sum(l) / len(l) if l else 0
-    horas = lambda p: (datetime.fromisoformat(p["entrega"]) - datetime.fromisoformat(p["ingreso"])).total_seconds() / 3600
     meses = defaultdict(list)
     for p in todos: meses[p["fecha"][:7]].append(p["monto"])
     serie = [dict(mes=f"{MESES[int(m[5:])-1]} {m[2:4]}", ticket=prom(v), n=len(v)) for m, v in sorted(meses.items())][-6:]
@@ -330,24 +366,30 @@ def dashboard():
     servicios = b.filas("""SELECT s.nombre, s.es_adicional, SUM(d.precio) AS monto, COUNT(*) AS n FROM pagos p JOIN ordenes o ON o.id = p.orden_id
         JOIN orden_detalle d ON d.orden_id = o.id JOIN servicios s ON s.id = d.servicio_id WHERE p.fecha >= ?""" + extra +
         " GROUP BY s.nombre, s.es_adicional ORDER BY SUM(d.precio) DESC", desde, *p)
-    ev = {e["estado"]: e["n"] for e in b.filas("""SELECT e.estado, COUNT(*) AS n FROM orden_eventos e JOIN ordenes o ON o.id = e.orden_id
-        WHERE e.fecha >= ? AND e.estado IN ('EN_TALLER','RECHAZADA')""" + extra + " GROUP BY e.estado", desde, *p)}
-    dec = sum(ev.values()); historia = None
+    historia = None
     if len(por_asesor) > 1:
         m, u = por_asesor[0], por_asesor[-1]
         historia = dict(mejor=m, ultimo=u, brecha=sum((m["ticket"] - x["ticket"]) * x["n"] for x in por_asesor[1:]))
     ult = per[-1] if per else None
-    return render_template("dashboard.html", dias=dias, aid=aid, asesores=ases, ticket=prom([x["monto"] for x in per]), n=len(per),
-        monto=sum(x["monto"] for x in per), ciclo=prom([horas(x) for x in per if x["entrega"]]),
-        aprob=100 * ev.get("EN_TALLER", 0) / dec if dec else 0, serie=serie, por_asesor=por_asesor, servicios=servicios, historia=historia,
+    return render_template("dashboard.html", v=valores(dias, aid), dias=dias, aid=aid, asesores=ases, ticket=prom([x["monto"] for x in per]), n=len(per),
+        monto=sum(x["monto"] for x in per), serie=serie, por_asesor=por_asesor, servicios=servicios, historia=historia,
         ultimo=ult, hora=db.ahora().strftime("%H:%M:%S"), total_general=prom([x["monto"] for v in grupo.values() for x in v]))
 
 
 @app.get("/indicador")
 def indicador():
-    f = bd().una("SELECT COUNT(*) AS n, SUM(monto) AS monto FROM pagos WHERE fecha >= ?", db.txt(db.ahora() - timedelta(days=90)))
-    n, monto = f["n"], f["monto"] or 0; ticket = monto / n if n else 0
-    return render_template("indicador.html", ticket=ticket, mes=n / 3, monto=monto)
+    k = request.args.get("k", "ticket"); k = k if k in INDICADORES else "ticket"; v = valores(); i = v[k]; b = bd()
+    desde = db.txt(db.ahora() - timedelta(days=90)); mes = v["ticket"]["den"] / 3; falta = abs(i["meta"] - (i["valor"] or 0))
+    if k == "ticket":
+        impacto = f"El taller cobra unas {mes:.0f} órdenes al mes. Cada sol más de ticket suma {soles(mes)} mensuales." + (f" Llegar a la meta sumaría {soles(falta * mes)} al mes." if i["color"] != "verde" else "")
+    elif k == "adicional":
+        r = resumen_90(); impacto = f"Una orden con adicional deja {soles(r['con'])}; sin él, {soles(r['sin'])}. Son {soles(r['con'] - r['sin'])} de diferencia por orden."
+    elif k == "aprobacion":
+        x = b.una("""SELECT COUNT(DISTINCT o.id) AS n, SUM(d.precio) AS monto FROM ordenes o JOIN orden_detalle d ON d.orden_id = o.id WHERE o.estado = 'RECHAZADA' AND o.ingreso >= ?""", desde)
+        impacto = f"En 90 días se rechazaron {x['n']} cotizaciones por {soles(x['monto'])}."
+    else: impacto = "Menos horas liberan espacio en el taller para atender otro auto, y el cliente espera menos."
+    ases = [dict(nombre=a["nombre"], **{q: valores(90, a["id"])[k][q] for q in ("valor", "color", "den")}) for a in b.filas("SELECT * FROM asesores ORDER BY nombre")]
+    return render_template("indicador.html", v=v, i=i, impacto=impacto, ases=[a for a in ases if a["den"]])
 
 
 @app.get("/graficos")

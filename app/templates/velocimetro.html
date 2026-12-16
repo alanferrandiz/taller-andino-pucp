@@ -1,5 +1,0 @@
-{% macro reloj(v, minimo, meta) %}{% set mx = meta * 1.4 %}{% set q = ([v, mx]|min) / mx * 180 %}
-<svg class="reloj" viewBox="0 0 220 138" role="img" aria-label="Velocímetro: {{ v|soles }}. Rojo hasta {{ minimo }}, amarillo hasta {{ meta }}, verde desde {{ meta }}">
-{% set a = (minimo/mx*100)|round(2) %}{% set b = (meta/mx*100)|round(2) %}<g fill="none" stroke-width="22">
-<path pathLength="100" d="M28 112A82 82 0 01192 112" stroke="#19b58d" stroke-dasharray="0 {{ b+0.8 }} {{ 100-b }} 100"/><path pathLength="100" d="M28 112A82 82 0 01192 112" stroke="#ffb81f" stroke-dasharray="0 {{ a+0.8 }} {{ b-a-1.6 }} 200"/><path pathLength="100" d="M28 112A82 82 0 01192 112" stroke="#f0526a" stroke-dasharray="{{ a-0.8 }} 200"/></g>
-<g transform="rotate({{ q }} 110 112)"><path class="aguja" d="M44 112L110 106V118Z"/></g><circle class="aguja" cx="110" cy="112" r="9"/><text x="28" y="134" text-anchor="middle">0</text><text x="192" y="134" text-anchor="middle">{{ mx|int }}</text></svg>{% endmacro %}
