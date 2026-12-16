@@ -42,6 +42,14 @@ def asegurar_admin():
             nueva = clave or secrets.token_urlsafe(9)
             guardar(b, correo=mail, clave=generate_password_hash(nueva), rol="ADMIN", nombre="Administrador", cliente_id=None)
             if not clave: print(f"\n  Usuario administrador: {mail}\n  Contraseña:            {nueva}\n  Anótela: no se vuelve a mostrar. Para elegir otra, use ADMIN_CLAVE en configuracion.env.\n", flush=True)
+        # Cliente de muestra: toma al cliente ficticio con más órdenes. Entra con Microsoft, o con la clave que le ponga el administrador
+        demo = os.environ.get("DEMO_CLIENTE", "aferrandiz@coreanalitica.com").lower()
+        if demo and not b.una("SELECT id FROM usuarios WHERE correo = ?", demo):
+            c = b.una("""SELECT c.id, COUNT(*) AS n FROM clientes c JOIN vehiculos v ON v.cliente_id = c.id JOIN ordenes o ON o.vehiculo_id = v.id
+                WHERE c.id NOT IN (SELECT cliente_id FROM usuarios WHERE cliente_id IS NOT NULL) GROUP BY c.id ORDER BY COUNT(*) DESC, c.id""")
+            if c:
+                b.ejecutar("UPDATE clientes SET nombre = ?, correo = ? WHERE id = ?", "Alan Cliente", demo, c["id"])
+                guardar(b, correo=demo, clave="ms:pendiente", rol="CLIENTE", nombre="Alan Cliente", cliente_id=c["id"])
         b.confirmar()
     finally: b.cerrar()
 

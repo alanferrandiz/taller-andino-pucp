@@ -59,7 +59,10 @@ def respuesta():
     if not u and mail:
         u = b.una("SELECT * FROM usuarios WHERE correo = ?", mail)
         # Solo se confía en el correo de una cuenta personal: en otras organizaciones, su administrador podría inventarlo
-        if u and not personal: flash("Ese correo ya tiene una cuenta aquí. Ingrese con su contraseña.", "error"); return redirect(url_for("acceso.entrar"))
+        # Excepción: una cuenta de cliente que el taller dejó preparada para esta dirección. Nunca un administrador
+        if u and u["clave"] == "ms:pendiente" and u["rol"] == "CLIENTE":
+            b.registrar = False; b.ejecutar("UPDATE usuarios SET clave = ? WHERE id = ?", marca, u["id"]); b.confirmar(); b.registrar = True
+        elif u and not personal: flash("Ese correo ya tiene una cuenta aquí. Ingrese con su contraseña.", "error"); return redirect(url_for("acceso.entrar"))
     if u: acceso.iniciar(u); r = redirect(acceso.casa(u))
     elif not correo.valido(mail): flash("Su cuenta de Microsoft no compartió un correo.", "error"); r = redirect(url_for("acceso.entrar"))
     else: session.clear(); session["nuevo"] = dict(marca=marca, correo=mail, nombre=(d.get("name") or mail)[:120]); r = redirect(url_for("microsoft.completar"))
