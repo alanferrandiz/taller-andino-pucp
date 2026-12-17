@@ -100,14 +100,38 @@ Sin Azure SQL, los datos vuelven a la muestra cuando la app se reinicia.
 La app usa solo el esquema `taller`. No lee ni modifica los demás esquemas de la base.
 
 1. Las 9 tablas ya están en `pucp`. Ejecute `sql/05_usuarios_azure.sql` para crear la tabla del login. En una base vacía, ejecute antes `sql/00_taller_completo.sql`.
-2. Ponga una contraseña en `sql/03_usuario_de_la_app.sql` y ejecútelo.
-3. Instale `pip install pyodbc` y el ODBC Driver 18 for SQL Server.
-4. En `configuracion.env`, complete esta línea con su contraseña y reinicie la app:
+2. Elija cómo entra la app a la base.
+
+### En Azure App Service: sin contraseña (recomendado)
+
+La app usa su identidad administrada. Azure la maneja y no hay ninguna clave que guardar. Necesita una cuenta que sea administradora de Microsoft Entra en el servidor SQL.
+
+1. Active la identidad y copie el `principalId` que devuelve:
+
+       az webapp identity assign --name SU_APP --resource-group SU_GRUPO --query principalId -o tsv
+
+2. En la base `pucp`, cree su usuario con permiso solo sobre el esquema `taller`:
+
+       CREATE USER [SU_APP] FROM EXTERNAL PROVIDER WITH OBJECT_ID = 'SU_PRINCIPAL_ID';
+       GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::taller TO [SU_APP];
+
+3. En Settings, Environment variables, agregue `AZURE_SQL_CONNECTION_STRING`:
+
+       Driver={ODBC Driver 18 for SQL Server};Server=tcp:SU_SERVIDOR.database.windows.net,1433;Database=pucp;Authentication=ActiveDirectoryMsi;Encrypt=yes;
+
+4. La app se reinicia. Arriba debe decir "Base conectada: Azure SQL".
+
+### En su computadora: con usuario y contraseña
+
+1. Ponga una contraseña en `sql/03_usuario_de_la_app.sql` y ejecútelo.
+2. Instale `pip install pyodbc` y el ODBC Driver 18 for SQL Server.
+3. En `configuracion.env`, complete esta línea con su contraseña y reinicie la app:
 
        AZURE_SQL_CONNECTION_STRING=Driver={ODBC Driver 18 for SQL Server};Server=tcp:SU_SERVIDOR.database.windows.net,1433;Database=pucp;Uid=taller_app;Pwd=SU_CLAVE;Encrypt=yes;
 
    Arriba debe decir "Base conectada: Azure SQL".
-5. En App Service, guarde la misma cadena en Settings, Environment variables. Nunca la suba a GitHub.
+
+Nunca suba `configuracion.env` a GitHub.
 
 ## Prompt para que cada grupo haga la suya
 

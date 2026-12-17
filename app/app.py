@@ -7,7 +7,11 @@ from proceso import AUTOMATIZACIONES, CAMINO, CORREOS, ESTADOS, INDICADORES, MET
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(16)
-app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=bool(os.environ.get("WEBSITE_HOSTNAME")))   # solo HTTPS en App Service
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=bool(os.environ.get("WEBSITE_HOSTNAME")),   # solo HTTPS en App Service
+                  PERMANENT_SESSION_LIFETIME=timedelta(hours=12), MAX_CONTENT_LENGTH=256 * 1024)      # la sesión vence a las 12 horas; ningún formulario pesa más
+# Qué puede cargar el navegador. Impide mostrar la app dentro de otro sitio y enviar datos a otra dirección
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; "
+       "form-action 'self'; frame-ancestors 'self'; frame-src 'self' https://app.powerbi.com https://app.fabric.microsoft.com")
 if os.environ.get("WEBSITE_HOSTNAME"):      # App Service recibe HTTPS y lo pasa a la app por HTTP
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
@@ -47,7 +51,9 @@ def _sin_acceso(_): return render_template("error403.html"), 403
 
 
 @app.after_request
-def _sin_cache(r):
+def _encabezados(r):
+    for k, v in {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"}.items(): r.headers.setdefault(k, v)
+    if request.is_secure: r.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.endpoint != "static": r.headers["Cache-Control"] = "no-store"
     return r
 
