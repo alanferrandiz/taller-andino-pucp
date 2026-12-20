@@ -28,15 +28,14 @@ Sin configurar nada, la app usa la base local `taller.db`, con seis meses de dat
 | Asesor | Buscar o registrar clientes, crear órdenes y avanzarlas por el proceso |
 
 El cliente no entra a la app. Como indica el diagrama, siempre lo registra un asesor, y sigue su orden por correo.
-Cualquier cuenta de Microsoft puede entrar. La primera vez, la app crea su usuario como asesor.
-
-### Clave de administrador
+### Clave de seguridad
 
 1. En Azure, agregue la variable `CLAVE_ADMIN` con una clave larga, de 16 caracteres o más. No la suba a GitHub.
-2. Con la clave activa, todos entran como asesor. Solo es administrador quien escribe la clave, con cualquier cuenta y solo en esa sesión.
-3. Tras 5 errores, ese usuario espera 15 minutos. Si cambia la clave, las sesiones de administrador se cierran.
+2. Para entrar, la persona ingresa con Microsoft y después escribe la clave. Sin la clave no se abre ninguna pantalla ni se crea el usuario.
+3. Quien la escribe entra como administrador, con cualquier cuenta. Desde ahí puede ver la app como un asesor.
+4. Tras 5 errores hay que esperar 15 minutos. Si cambia la clave, todas las sesiones se cierran.
 
-Sin `CLAVE_ADMIN`, manda el rol de la tabla `usuarios`. Para limitar el ingreso a ciertas organizaciones, use `ORGANIZACIONES`.
+Sin `CLAVE_ADMIN`, entra cualquier cuenta y manda el rol de la tabla `usuarios`. Para limitar el ingreso a ciertas organizaciones, use `ORGANIZACIONES`.
 
 ### Ver la app como asesor
 

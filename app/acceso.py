@@ -6,7 +6,7 @@ ASESOR  atiende en el taller: busca o registra clientes, crea órdenes y las ava
 Solo se entra con Microsoft: la app no guarda ni pide contraseñas.
 El cliente no entra a la app: siempre lo registra un asesor, como indica el diagrama.
 El administrador puede ver la app como un asesor: mientras dura, tiene solo los permisos de ese rol.
-Con CLAVE_ADMIN configurada, todos entran como asesor y solo es administrador quien escribe esa clave. El rol guardado no basta.
+Con CLAVE_ADMIN configurada, nadie entra sin escribir esa clave después de ingresar con Microsoft. Quien la escribe es administrador.
 Sin CLAVE_ADMIN, manda el rol guardado en la tabla usuarios.
 La regla es «cerrado por defecto»: una ruta que no está en PUBLICAS ni en DEL_ASESOR exige ADMIN.
 """
@@ -14,24 +14,27 @@ import hashlib, hmac, os, time
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 import db
 
-PUBLICAS = {"static", "acceso.entrar"}
+PUBLICAS = {"static", "acceso.entrar", "acceso.clave"}
 DEL_ASESOR = {"proceso", "clientes", "nueva", "crear", "ordenes", "detalle", "avanzar", "agregar_linea", "quitar_linea", "eliminar", "ver_correo",
-              "acceso.mi_usuario", "acceso.salir", "acceso.dejar_de_ver", "acceso.administrador", "acceso.dejar_admin"}
+              "acceso.mi_usuario", "acceso.salir", "acceso.dejar_de_ver"}
 PENDIENTE = "ms:pendiente"                     # columna clave: la identidad de Microsoft, que se anota en el primer ingreso
 CLAVE_ADMIN = (os.environ.get("CLAVE_ADMIN") or "").strip()      # la clave vive solo en el servidor. Nunca en GitHub ni en la base
 INTENTOS, ESPERA = 5, 15 * 60                  # errores permitidos por usuario, y segundos que se bloquea después
-_errores = {}                                  # id de usuario -> momentos de sus errores recientes
+_errores = {}                                  # identidad de Microsoft -> momentos de sus errores recientes
 zona = Blueprint("acceso", __name__)
 
 
 def huella():
-    """Lo que se guarda en la sesión en lugar de la clave. Si la clave cambia, los administradores abiertos dejan de serlo."""
+    """Lo que se guarda en la sesión en lugar de la clave. Si la clave cambia, las sesiones abiertas se cierran."""
     return hmac.new(str(current_app.secret_key).encode(), CLAVE_ADMIN.encode(), hashlib.sha256).hexdigest()
 
 
-def rol_actual(u):
-    if not CLAVE_ADMIN: return u["rol"]
-    return "ADMIN" if hmac.compare_digest(str(session.get("admin", "")), huella()) else "ASESOR"
+def con_clave():
+    """La sesión escribió la clave vigente. Sin clave configurada, siempre es cierto."""
+    return not CLAVE_ADMIN or hmac.compare_digest(str(session.get("admin", "")), huella())
+
+
+def rol_actual(u): return "ADMIN" if CLAVE_ADMIN else u["rol"]
 
 
 def con_asesor(b, uid):
@@ -80,7 +83,7 @@ def permisos():
     if session.get("uid"):
         g.usuario = current_app.bd().una("""SELECT u.id, u.correo, u.rol, u.nombre, u.asesor_id, a.nombre AS asesor FROM usuarios u
             LEFT JOIN asesores a ON a.id = u.asesor_id WHERE u.id = ?""", session["uid"])
-        if not g.usuario: session.clear()
+        if not g.usuario or not con_clave(): session.clear(); g.usuario = None
         else: g.usuario["rol"] = rol_actual(g.usuario); aplicar_vista()
     if request.endpoint is None or request.endpoint in PUBLICAS: return
     if not g.usuario: return redirect(url_for("acceso.entrar"))
@@ -102,7 +105,7 @@ def casa(u): return url_for("inicio" if rol_actual(u) == "ADMIN" else "clientes"
 
 def iniciar(u):
     session.clear(); session["uid"] = u["id"]
-    if CLAVE_ADMIN and not u["asesor_id"]:      # un administrador guardado también atiende como asesor hasta escribir la clave
+    if CLAVE_ADMIN and not u["asesor_id"]:      # también atiende órdenes
         b = current_app.bd(); antes, b.registrar = b.registrar, False
         try: con_asesor(b, u["id"]); b.confirmar()
         finally: b.registrar = antes
@@ -129,25 +132,23 @@ def entrar():
 def salir(): session.clear(); return redirect(url_for("acceso.entrar"))
 
 
-@zona.route("/administrador", methods=["GET", "POST"])
-def administrador():
-    """Pide la clave de seguridad. La identidad ya la confirmó Microsoft."""
+@zona.route("/clave", methods=["GET", "POST"])
+def clave():
+    """Segundo paso del ingreso. Microsoft ya confirmó quién es; sin la clave no se abre ninguna pantalla ni se crea el usuario."""
     if not CLAVE_ADMIN: abort(404)
-    if (g.viendo or g.usuario)["rol"] == "ADMIN": return redirect(url_for("inicio"))
-    if request.method == "GET": return render_template("administrador.html")
-    uid, t = g.usuario["id"], time.time()
-    recientes = [x for x in _errores.get(uid, []) if t - x < ESPERA]
-    if len(recientes) >= INTENTOS:
-        flash("Demasiados intentos. Espere 15 minutos y vuelva a probar.", "error"); return render_template("administrador.html"), 429
+    if g.usuario: return redirect(casa(g.usuario))
+    quien = session.get("espera")
+    if not quien: return redirect(url_for("acceso.entrar"))
+    marca, mail, nombre = quien; ver = lambda: render_template("clave.html", mail=mail)
+    if request.method == "GET": return ver()
+    t = time.time(); recientes = [x for x in _errores.get(marca, []) if t - x < ESPERA]
+    if len(recientes) >= INTENTOS: flash("Demasiados intentos. Espere 15 minutos y vuelva a probar.", "error"); return ver(), 429
     if not hmac.compare_digest(request.form.get("clave", "").strip().encode(), CLAVE_ADMIN.encode()):
-        _errores[uid] = recientes + [t]; current_app.logger.warning("Clave de administrador incorrecta, usuario %s", uid)
-        flash("La clave no es correcta.", "error"); return render_template("administrador.html"), 403
-    _errores.pop(uid, None); session["admin"] = huella(); flash("Ahora es administrador en esta sesión.")
-    return redirect(url_for("inicio"))
-
-
-@zona.post("/administrador/salir")
-def dejar_admin(): session.pop("admin", None); session.pop("como", None); return redirect(url_for("clientes"))
+        _errores[marca] = recientes + [t]; current_app.logger.warning("Clave de ingreso incorrecta")
+        flash("La clave no es correcta.", "error"); return ver(), 403
+    _errores.pop(marca, None); b = current_app.bd()
+    u = b.una("SELECT * FROM usuarios WHERE clave = ?", marca) or b.una("SELECT * FROM usuarios WHERE correo = ?", mail) or registrar(b, mail, marca, nombre)
+    iniciar(u); session["admin"] = huella(); return redirect(url_for("inicio"))
 
 
 @zona.post("/ver-como")
@@ -167,4 +168,4 @@ def lista_asesores(): return current_app.bd().filas("SELECT id, nombre FROM ases
 
 
 @zona.get("/mi-usuario")
-def mi_usuario(): return render_template("mi_usuario.html", con_clave=bool(CLAVE_ADMIN), asesores=lista_asesores() if g.usuario["rol"] == "ADMIN" else [])
+def mi_usuario(): return render_template("mi_usuario.html", asesores=lista_asesores() if g.usuario["rol"] == "ADMIN" else [])

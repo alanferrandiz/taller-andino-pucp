@@ -4,6 +4,8 @@ Proyecto de muestra del curso **Building Cloud Business Applications** (PUCP, Di
 
 **Portafolio:** https://alanferrandiz.github.io/taller-andino-pucp/
 
+**Cómo entrar y usar la aplicación:** https://alanferrandiz.github.io/taller-andino-pucp/documentacion.html#uso
+
 **Documentación detallada:** https://alanferrandiz.github.io/taller-andino-pucp/documentacion.html
 
 **Guía técnica:** https://alanferrandiz.github.io/taller-andino-pucp/tecnica.html

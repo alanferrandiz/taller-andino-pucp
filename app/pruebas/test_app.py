@@ -23,13 +23,15 @@ def limpio(monkeypatch):
     monkeypatch.setattr(acceso, "CLAVE_ADMIN", CLAVE); monkeypatch.setattr(microsoft, "ORGANIZACIONES", set()); acceso._errores.clear()
 
 
-def entrar(monkeypatch, correo, oid=None, tid=ORG, nombre="Alumno de Prueba", admin=False):
+def entrar(monkeypatch, correo, oid=None, tid=ORG, nombre="Alumno de Prueba", clave=CLAVE):
     c = app.test_client()
-    r = c.get("/entrar/microsoft" + ("?admin=1" if admin else ""), base_url="https://localhost")
+    r = c.get("/entrar/microsoft", base_url="https://localhost")
     nonce = re.search(r"nonce=([^&]+)", r.location)[1]
     monkeypatch.setattr(microsoft, "leer_token", lambda token, n: dict(tid=tid, oid=oid or correo, preferred_username=correo, email=correo, name=nombre))
     r = c.post("/entrar/microsoft/respuesta", data=dict(state=nonce[:12], id_token="x"), base_url="https://localhost")
-    c.destino = r.location; c.get_ = lambda u: c.get(u, base_url="https://localhost"); c.post_ = lambda u, **d: c.post(u, data=d, base_url="https://localhost")
+    c.destino = r.location
+    if r.location == "/clave" and clave: r = c.post("/clave", data=dict(clave=clave), base_url="https://localhost"); c.destino = r.location or r.status_code
+    c.get_ = lambda u: c.get(u, base_url="https://localhost"); c.post_ = lambda u, **d: c.post(u, data=d, base_url="https://localhost")
     return c
 
 
@@ -39,76 +41,81 @@ def sql(q, *p):
     finally: b.cerrar()
 
 
+TODAS = ("/", "/clientes", "/ordenes", "/ordenes/nueva", "/dashboard", "/maestras/usuarios", "/datos", "/automatizaciones", "/mi-usuario", "/correos/1/COTIZADA")
+usuarios = lambda correo: sql("SELECT u.rol, a.nombre AS asesor FROM usuarios u LEFT JOIN asesores a ON a.id = u.asesor_id WHERE u.correo = ?", correo)
+
+
 def test_sin_ingresar_todo_esta_cerrado():
     c = app.test_client()
-    for u in ("/", "/clientes", "/dashboard", "/administrador", "/maestras/usuarios"): assert c.get(u).location == "/entrar"
+    for u in TODAS + ("/clave",): assert c.get(u).location == "/entrar", u
 
 
-def test_alumno_nuevo_entra_como_asesor(monkeypatch):
-    c = entrar(monkeypatch, "alumno1@example.org"); assert c.destino == "/clientes"
-    u = sql("SELECT u.rol, a.nombre AS asesor FROM usuarios u JOIN asesores a ON a.id = u.asesor_id WHERE u.correo = ?", "alumno1@example.org")[0]
-    assert u["rol"] == "ASESOR" and re.fullmatch(r"Asesor \d+", u["asesor"])
-    assert c.get_("/clientes").status_code == 200
-    for u in ("/", "/dashboard", "/maestras/usuarios", "/datos", "/automatizaciones"): assert c.get_(u).status_code == 403
-    entrar(monkeypatch, "alumno1@example.org"); assert len(sql("SELECT id FROM usuarios WHERE correo = ?", "alumno1@example.org")) == 1
+def test_con_microsoft_pero_sin_clave_no_entra(monkeypatch):
+    c = entrar(monkeypatch, "sinclave@example.org", clave=None); assert c.destino == "/clave" and c.get_("/clave").status_code == 200
+    for u in TODAS: assert c.get_(u).location == "/entrar", u
+    assert c.post_("/clave", clave="otra").status_code == 403 and c.get_("/clientes").location == "/entrar"
+    assert usuarios("sinclave@example.org") == []      # tampoco queda registrado
 
 
-def test_cuenta_personal_tambien_entra(monkeypatch):
-    assert entrar(monkeypatch, "alguien@outlook.example", tid=microsoft.PERSONALES).destino == "/clientes"
+def test_con_la_clave_entra_como_administrador(monkeypatch):
+    for correo, tid in (("alumno1@example.org", ORG), ("alguien@outlook.example", microsoft.PERSONALES)):
+        c = entrar(monkeypatch, correo, tid=tid); assert c.destino == "/"
+        for u in TODAS: assert c.get_(u).status_code == 200, u
+        assert re.fullmatch(r"Asesor \d+", usuarios(correo)[0]["asesor"])
+        entrar(monkeypatch, correo, tid=tid); assert len(usuarios(correo)) == 1
+
+
+def test_el_administrador_guardado_tambien_necesita_la_clave(monkeypatch):
+    c = entrar(monkeypatch, "jefe@example.org", tid=microsoft.PERSONALES, clave=None); assert c.get_("/clientes").location == "/entrar"
+
+
+def test_al_salir_se_pide_de_nuevo(monkeypatch):
+    c = entrar(monkeypatch, "alumno2@example.org"); c.post_("/salir"); assert c.get_("/clientes").location == "/entrar" and c.get_("/clave").location == "/entrar"
 
 
 def test_solo_organizaciones_permitidas(monkeypatch):
     monkeypatch.setattr(microsoft, "ORGANIZACIONES", {ORG})
-    assert entrar(monkeypatch, "dentro@example.org").destino == "/clientes"
+    assert entrar(monkeypatch, "dentro@example.org").destino == "/"
     assert entrar(monkeypatch, "fuera@example.org", tid="22222222-2222-2222-2222-222222222222").destino == "/entrar"
 
 
-def test_la_clave_convierte_en_administrador(monkeypatch):
-    c = entrar(monkeypatch, "alumno2@example.org", admin=True); assert c.destino == "/administrador"
-    assert c.post_("/administrador", clave="otra").status_code == 403 and c.get_("/dashboard").status_code == 403
-    assert c.post_("/administrador", clave=CLAVE).location == "/" and c.get_("/dashboard").status_code == 200
-    assert sql("SELECT rol FROM usuarios WHERE correo = ?", "alumno2@example.org")[0]["rol"] == "ASESOR"      # vale solo para la sesión
-    c.post_("/administrador/salir"); assert c.get_("/dashboard").status_code == 403
-
-
 def test_cinco_errores_bloquean(monkeypatch):
-    c = entrar(monkeypatch, "alumno3@example.org")
-    for _ in range(5): assert c.post_("/administrador", clave="mala").status_code == 403
-    assert c.post_("/administrador", clave=CLAVE).status_code == 429
+    c = entrar(monkeypatch, "alumno3@example.org", clave=None)
+    for _ in range(5): assert c.post_("/clave", clave="mala").status_code == 403
+    assert c.post_("/clave", clave=CLAVE).status_code == 429
 
 
-def test_el_rol_guardado_no_basta_con_clave(monkeypatch):
-    c = entrar(monkeypatch, "jefe@example.org", tid=microsoft.PERSONALES)
-    assert c.destino == "/clientes" and c.get_("/dashboard").status_code == 403
+def test_cambiar_la_clave_cierra_las_sesiones(monkeypatch):
+    c = entrar(monkeypatch, "alumno4@example.org"); assert c.get_("/dashboard").status_code == 200
+    monkeypatch.setattr(acceso, "CLAVE_ADMIN", "una-clave-nueva"); assert c.get_("/clientes").location == "/entrar"
 
 
-def test_cambiar_la_clave_cierra_a_los_administradores(monkeypatch):
-    c = entrar(monkeypatch, "alumno4@example.org"); c.post_("/administrador", clave=CLAVE); assert c.get_("/dashboard").status_code == 200
-    monkeypatch.setattr(acceso, "CLAVE_ADMIN", "una-clave-nueva"); assert c.get_("/dashboard").status_code == 403
+def test_una_sesion_anterior_sin_clave_se_cierra(monkeypatch):
+    monkeypatch.setattr(acceso, "CLAVE_ADMIN", ""); c = entrar(monkeypatch, "alumno5@example.org"); assert c.get_("/clientes").status_code == 200
+    monkeypatch.setattr(acceso, "CLAVE_ADMIN", CLAVE); assert c.get_("/clientes").location == "/entrar"
 
 
-def test_sin_clave_manda_el_rol_guardado(monkeypatch):
+def test_sin_clave_configurada_manda_el_rol_guardado(monkeypatch):
     monkeypatch.setattr(acceso, "CLAVE_ADMIN", "")
-    c = entrar(monkeypatch, "jefe@example.org", tid=microsoft.PERSONALES); assert c.destino == "/" and c.get_("/administrador").status_code == 404
-    assert entrar(monkeypatch, "alumno5@example.org").get_("/dashboard").status_code == 403
+    c = entrar(monkeypatch, "jefe@example.org", tid=microsoft.PERSONALES); assert c.destino == "/" and c.get_("/clave").status_code == 404
+    assert entrar(monkeypatch, "alumno10@example.org").get_("/dashboard").status_code == 403
 
 
-def test_vista_de_asesor_desde_la_clave(monkeypatch):
-    c = entrar(monkeypatch, "alumno6@example.org"); c.post_("/administrador", clave=CLAVE)
+def test_vista_de_asesor(monkeypatch):
+    c = entrar(monkeypatch, "alumno6@example.org")
     c.post_("/ver-como", asesor=1); assert c.get_("/dashboard").status_code == 403
     c.post_("/ver-como/salir"); assert c.get_("/dashboard").status_code == 200
 
 
 def test_la_orden_solo_avanza_por_el_diagrama(monkeypatch):
     c = entrar(monkeypatch, "alumno7@example.org")
-    datos = dict(documento="71234567", nombre="Cliente Prueba", correo="cliente@example.com", placa="ZZZ-999", marca="Kia", modelo="Rio", anio="2020", servicio="1")
+    datos = dict(documento="71234567", nombre="Cliente Prueba", correo="cliente@example.com", placa="ZZZ-999", marca="Kia", modelo="Rio", anio="2020", servicio="1", asesor="1")
     i = int(c.post_("/ordenes/nueva", **datos).location.rsplit("/", 1)[1])
     estado = lambda: sql("SELECT estado FROM ordenes WHERE id = ?", i)[0]["estado"]
     c.post_(f"/ordenes/{i}/entregar"); assert estado() == "COTIZADA"           # no se puede saltar el pago
     for accion, queda in (("aprobar", "EN_TALLER"), ("terminar", "LISTA"), ("pagar", "PAGADA"), ("entregar", "ENTREGADA")):
         c.post_(f"/ordenes/{i}/{accion}"); assert estado() == queda
     assert len(sql("SELECT id FROM pagos WHERE orden_id = ?", i)) == 1
-    quien = sql("SELECT a.nombre FROM ordenes o JOIN asesores a ON a.id = o.asesor_id WHERE o.id = ?", i)[0]["nombre"]; assert re.fullmatch(r"Asesor \d+", quien)
 
 
 def test_rechaza_formularios_de_otro_sitio(monkeypatch):
@@ -117,7 +124,7 @@ def test_rechaza_formularios_de_otro_sitio(monkeypatch):
 
 
 def test_todas_las_pantallas_abren_para_el_administrador(monkeypatch):
-    c = entrar(monkeypatch, "alumno9@example.org"); c.post_("/administrador", clave=CLAVE)
+    c = entrar(monkeypatch, "alumno9@example.org")
     for u in ("/", "/proceso", "/clientes", "/ordenes", "/ordenes/nueva", "/ordenes/1", "/automatizaciones", "/datos", "/dashboard", "/indicador", "/graficos", "/preguntas",
               "/reportes/ordenes", "/caso", "/arquitectura", "/modelo", "/hallazgos", "/powerbi", "/mi-usuario", "/maestras/servicios", "/maestras/asesores", "/maestras/clientes",
               "/maestras/vehiculos", "/maestras/usuarios"): assert c.get_(u).status_code == 200, u
