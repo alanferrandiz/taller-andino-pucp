@@ -89,14 +89,14 @@ def medidas_historia():
         "Color del semáforo": 'VAR t = [Ticket promedio] RETURN IF(t >= [Meta], "#12A37F", IF(t >= 400, "#FFB81F", "#D93A54"))',
         "Ticket con adicional": con, "Ticket sin adicional": sin,
         "Definición del indicador": '"Monto promedio que paga un cliente por cada orden. Si sube, el taller gana más con los mismos autos."',
-        "Fórmula del indicador": '"Monto pagado en el periodo  ÷  Órdenes pagadas en el periodo"',
+        "Fórmula del indicador": '"Monto pagado  ÷  Órdenes pagadas"',
         "Unidad del indicador": '"Soles por orden. Se revisa cada mes."',
         "Estrategia del caso": '"Ofrecer al menos un servicio adicional en cada ingreso. Usar como modelo la forma de atender de " & [Ganador 2] & ", que más adicionales vende, y medir el cambio a 30 días."',
         "Objetivo del caso": luz + f'RETURN "Al " & {fin} & ", el ticket promedio es " & {soles("t")} & " (semáforo " & luz & "). El objetivo es llegar a " & {soles("[Meta]")} & " por orden (semáforo verde) en los próximos 30 días."',
         "Beneficio del caso": f'"Beneficio: llegar a la meta habría sumado " & {soles("[Ingreso por alcanzar]")} & " en las " & FORMAT([Órdenes pagadas], "#,0") & " órdenes pagadas. Costo: horas de capacitación de los asesores, que el taller debe estimar antes de empezar. No se compran equipos."',
         "Impacto del indicador": f'VAR n = [Órdenes pagadas] RETURN "Cada sol adicional en el ticket suma " & {soles("n")} & " en " & FORMAT(n, "#,0") & " órdenes pagadas. Pasar de " & {soles("[Ticket promedio]")} & " a " & {soles("[Meta]")} & " habría sumado " & {soles("[Ingreso por alcanzar]")} & " sin atender más autos."',
         "Historia qué pasa": luz + f'RETURN "El ticket promedio es " & {soles("t")} & ", en semáforo " & luz & ". Con un servicio adicional es " & {soles(con)} & "; sin él, " & {soles(sin)} & "."',
-        "Historia por qué importa": f'"Cada orden queda " & {soles("MAX([Meta] - [Ticket promedio], 0)")} & " por debajo de la meta. En " & FORMAT([Órdenes pagadas], "#,0") & " órdenes pagadas son " & {soles("[Ingreso por alcanzar]")} & " que el taller no cobró."',
+        "Historia por qué importa": f'IF([Ticket promedio] >= [Meta], "Se cumple la meta de " & {soles("[Meta]")} & " por orden. Conviene mantener lo que se hace.", "Cada orden queda " & {soles("MAX([Meta] - [Ticket promedio], 0)")} & " por debajo de la meta. En " & FORMAT([Órdenes pagadas], "#,0") & " órdenes pagadas son " & {soles("[Ingreso por alcanzar]")} & " que el taller no cobró.")',
         "Historia qué hacer": '"Ofrecer un servicio adicional en cada ingreso. Compartir con el equipo la forma de atender de " & [Ganador 2] & " y medir el ticket a los 30 días."'}
 # ---------- Diez preguntas, con el formato de los portafolios: pregunta arriba, gráfico al centro y respuesta escrita.
 # Atributos preatentivos, para ver la respuesta antes de leerla:
