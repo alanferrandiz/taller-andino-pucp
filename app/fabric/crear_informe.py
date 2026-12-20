@@ -9,7 +9,7 @@ nom = lambda q: q[1:] if q[0] == "*" else q.split(".")[1]
 ref = lambda q: f"Min({ent(q)}.{nom(q)})" if q[0] == "^" else ent(q) + "." + nom(q)
 campo = lambda q: {("Measure" if q[0] == "*" else "Column"): {"Expression": {"SourceRef": {"Source": ent(q)}}, "Property": nom(q)}}
 sel = lambda q: {**({"Aggregation": {"Expression": campo(q), "Function": 3}} if q[0] == "^" else campo(q)), "Name": ref(q)}
-ENCABEZADOS = {"orden_id": "Orden", "mes": "Mes", "cliente": "Cliente", "placa": "Placa", "modelo": "Modelo", "asesor": "Asesor", "estado": "Estado"}
+ENCABEZADOS = {"orden_id": "Orden", "mes": "Mes", "cliente": "Cliente", "placa": "Placa", "modelo": "Modelo", "asesor": "Asesor", "estado": "Estado", "Horas de ciclo": "Horas", "Monto pagado": "Pagado", "Ingreso por servicio": "Ingreso"}
 marco = lambda t: {"title": prop(show=lit("true" if t else "false"), text=txt(t), fontSize=lit("13D"), bold=lit("true"), fontColor=col("#121a42")), "background": prop(show=lit("true"), color=col("#FFFFFF"), transparency=lit("0D")), "border": prop(show=lit("true"), color=col("#E1E5F2"), radius=lit("12D"))}
 caja = lambda p, c: {**p, "z": 0, "config": json.dumps({"name": c.pop("id"), "layouts": [{"id": 0, "position": {**p, "z": 0}}], "singleVisual": c}), "filters": "[]"}
 pos = lambda x, y, w, h: {"x": x, "y": y, "width": w, "height": h}
@@ -50,6 +50,13 @@ PREGUNTAS = [
  (10, "¿Qué marca tarda más del ingreso a la entrega?", "dim_vehiculo.marca", "*Horas de ciclo", "0.0", "{0} es la marca que más demora, con {1} horas en promedio.", "Menos horas liberan espacio para atender más órdenes.", "Revisar si faltan repuestos de esa marca.", "Solo cuenta las órdenes entregadas, e incluye noches y domingos."),
 ]
 dax = lambda q: ("[" + nom(q) + "]") if q[0] == "*" else ent(q) + "[" + nom(q) + "]"
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"]
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+def en_palabras(c, x):
+    """2026-11 se escribe noviembre de 2026, y 1 Lun se escribe lunes."""
+    if c == "dim_fecha.mes": return f"SWITCH(RIGHT({x}, 2), " + ", ".join(f'"{n:02d}", "{m}"' for n, m in enumerate(MESES, 1)) + f') & " de " & LEFT({x}, 4)'
+    if c == "dim_fecha.dia_semana": return f"SWITCH(LEFT({x}, 1), " + ", ".join(f'"{n}", "{d}"' for n, d in enumerate(DIAS, 1)) + ")"
+    return x
 def medidas_nuevas():
     """Dos medidas por pregunta: la respuesta escrita y el color que resalta la barra ganadora."""
     r = {}
@@ -57,8 +64,8 @@ def medidas_nuevas():
         a, resto = frase_.split("{0}"); b, d = resto.split("{1}")
         tabla = f'TOPN(1, FILTER(ADDCOLUMNS(ALL({dax(c)}), "@v", {dax(m)}), NOT ISBLANK([@v]) && NOT ISBLANK({dax(c)})), [@v], DESC)'
         valor = f'SUBSTITUTE(FORMAT(MAXX(t, [@v]), "{"0%" if fmt == "0 %" else fmt.replace("S/ ", "")}"), "%", " %")'
-        r[f"Respuesta {n}"] = f'VAR t = {tabla} RETURN "{a}" & MAXX(t, {dax(c)}) & "{b}{"S/ " if fmt[0] == "S" else ""}" & {valor} & "{d}"'
-        r[f"Ganador {n}"] = f'VAR t = {tabla} RETURN MAXX(t, {dax(c)})'
+        r[f"Respuesta {n}"] = f'VAR t = {tabla} RETURN "{a}" & {en_palabras(c, f"MAXX(t, {dax(c)})")} & "{b}{"S/ " if fmt[0] == "S" else ""}" & {valor} & "{d}"'
+        r[f"Ganador {n}"] = f'VAR t = {tabla} RETURN {en_palabras(c, f"MAXX(t, {dax(c)})")}'
         r[f"Valor {n}"] = f'VAR t = {tabla} RETURN "{"S/ " if fmt[0] == "S" else ""}" & {valor} & "{" h" if m == "*Horas de ciclo" else ""}"'
         r[f"Color {n}"] = f'VAR t = MAXX(ALL({dax(c)}), {dax(m)}) RETURN IF({dax(m)} = t, "#FF6A3D", "#C9CCD6")'
     return r
@@ -69,9 +76,9 @@ CLAVES = {1: ["asesor", "mayor ticket promedio"], 2: ["asesor", "más servicios 
 def con_negrita(n, texto):
     partes = re.split("(" + "|".join(sorted(map(re.escape, CLAVES[n]), key=len, reverse=True)) + ")", texto)
     return [{"value": p, "textStyle": {"fontSize": "20pt", "color": "#121a42", "fontWeight": "bold" if p in CLAVES[n] else "normal"}} for p in partes if p]
-def titulo_pregunta(i, n, texto):
+def titulo_pregunta(i, n, texto, por_asesor):
     runs = [{"value": f"{n}. ", "textStyle": {"fontSize": "20pt", "color": "#ff6a3d", "fontWeight": "bold"}}] + con_negrita(n, texto)
-    periodo = [{"value": "Incluye todos los meses cargados, salvo que elija uno.", "textStyle": {"fontSize": "10pt", "color": "#59617f"}}]
+    periodo = [{"value": "Incluye todos los meses. Puede elegir un asesor." if por_asesor else "Incluye todos los meses, salvo que elija uno.", "textStyle": {"fontSize": "10pt", "color": "#59617f"}}]
     return caja(pos(30, 46, 1220, 76), {"id": i, "visualType": "textbox", "drillFilterOtherVisuals": True, "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": runs}, {"textRuns": periodo}]}}]}, "vcObjects": {"background": prop(show=lit("false"))}})
 grande = lambda tam, color: dict(labels=prop(fontSize=lit(f"{tam}D"), color=col(color), bold=lit("true")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
 def boton_detalle(i, destino):
@@ -82,18 +89,19 @@ def boton_detalle(i, destino):
     return caja(pos(930, 546, 320, 44), {"id": i, "visualType": "actionButton", "drillFilterOtherVisuals": True, "objects": {"icon": [{"properties": {"shapeType": txt("blank")}, "selector": {"id": "default"}}],
         "text": [mostrar, letra("default", "Ver detalle de la barra", "#FFFFFF"), letra("disabled", "Elija una barra para ver su detalle", "#59617F")],
         "fill": [mostrar, fondo("default", "#2B54F0"), fondo("disabled", "#E3E7FA")]}, "vcObjects": {"visualLink": prop(show=lit("true"), type=txt("Drillthrough"), drillthroughSection=txt(destino)), "background": prop(show=lit("false"))}})
+TITULOS = {"*Ingreso por servicio": "Ingreso", "*% con adicional": "Órdenes con un servicio adicional", "*% aprobadas": "Cotizaciones aprobadas", "*Horas de ciclo": "Horas del ingreso a la entrega"}
 def pagina_pregunta(n, pregunta, c, m, fmt, frase_, vinculo, decision, limite):
     q = f"q{n}"; tiempo = ent(c) == "dim_fecha"; destino = "detalle_" + next(k for k, _, x in CAMPOS if x == c)
     color = [{"properties": {"fill": {"solid": {"color": {"expr": {"Measure": {"Expression": {"SourceRef": {"Entity": H}}, "Property": f"Color {n}"}}}}}}, "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}}]
-    objetos = {**azul, "dataPoint": color, "labels": prop(show=lit("true"), fontSize=lit("12D"), bold=lit("true"), color=col("#121A42"))}
-    if m == T and not tiempo: objetos["labels"] = prop(show=lit("true"), fontSize=lit("12D"), bold=lit("true"), color=col("#121A42"), labelPosition=txt("InsideBase"))      # no choca con la línea de meta
+    objetos = {**azul, "dataPoint": color, "labels": prop(show=lit("true"), fontSize=lit("12D"), bold=lit("true"), color=col("#121A42"), labelDisplayUnits=lit("1D"))}
+    if m == T: objetos["labels"] = prop(show=lit("true"), fontSize=lit("12D"), bold=lit("true"), color=col("#121A42"), labelPosition=txt("InsideBase"))      # no choca con la línea de meta
     if m == T: objetos["y1AxisReferenceLine"] = [{"properties": {"show": lit("true"), "displayName": txt("Meta S/ 500"), "value": lit("500D"), "lineColor": col("#121A42"), "style": txt("dashed"), "dataLabelShow": lit("true"), "dataLabelText": txt("Name"), "dataLabelColor": col("#121A42")}, "selector": {"id": "1"}}]
     eje = {"dim_asesor.asesor": "asesor", "dim_servicio.servicio": "servicio", "dim_vehiculo.marca": "marca", "dim_vehiculo.modelo": "modelo", "dim_fecha.mes": "mes", "dim_fecha.dia_semana": "día"}.get(c, "medio de pago")
-    graf = vis(q + "g", "clusteredColumnChart" if tiempo else "clusteredBarChart", (30, 126, 880, 464), f"{nom(m)} por {eje}", {"Category": [c], "Y": [m]}, (c, 1) if tiempo else (m, 2), **objetos)
+    graf = vis(q + "g", "clusteredColumnChart" if tiempo else "clusteredBarChart", (30, 126, 880, 464), f"{TITULOS.get(m, nom(m))} por {eje}", {"Category": [c], "Y": [m]}, (c, 1) if tiempo else (m, 2), **objetos)
     corte = ("Asesor", "dim_asesor.asesor") if tiempo or c == H + ".medio_pago" else ("Mes", "dim_fecha.mes")
     tarjeta = lambda i, p, t, med, ob: vis(q + i, "card", p, t, {"Values": [med]}, **ob)
-    return hoja(f"pregunta{n}", f"Pregunta {n}", [navegar(q + "n"), titulo_pregunta(q + "t", n, pregunta), graf, filtro(q + "f", (930, 126, 320, 76), *corte),
-        tarjeta("w", (930, 212, 320, 78), "Destaca", f"*Ganador {n}", grande(18, "#FF6A3D")), tarjeta("v", (930, 298, 320, 78), nom(m), f"*Valor {n}", grande(24, "#FF6A3D")),
+    return hoja(f"pregunta{n}", f"Pregunta {n}", [navegar(q + "n"), titulo_pregunta(q + "t", n, pregunta, corte[0] == "Asesor"), graf, filtro(q + "f", (930, 126, 320, 76), *corte),
+        tarjeta("w", (930, 212, 320, 78), "Destaca", f"*Ganador {n}", grande(18, "#FF6A3D")), tarjeta("v", (930, 298, 320, 78), TITULOS.get(m, nom(m)), f"*Valor {n}", grande(24, "#FF6A3D")),
         nota(q + "l", (930, 382, 320, 160), ("Decisión sugerida", "11pt", "#121a42", "bold"), (decision, "10pt", "#59617f", "normal"), ("Límite del análisis", "11pt", "#121a42", "bold"), (limite, "10pt", "#59617f", "normal")),
         boton_detalle(q + "b", destino), tarjeta("r", (30, 602, 1220, 92), "Respuesta", f"*Respuesta {n}", grande(17, "#121A42"))])
 # Una página de detalle por campo. Se llega con clic derecho desde cualquier gráfico que use ese campo.
