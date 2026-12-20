@@ -50,6 +50,9 @@ flujo = poner(f"{base}/Microsoft.Logic/workflows/{FLUJO}?api-version=2019-05-01"
 
 # 4. Permiso para enviar, solo sobre este servicio
 quien = flujo["identity"]["principalId"]
-if not az("role", "assignment", "list", "--assignee", quien, "--role", ROL, "--scope", com["id"]):
-    az("role", "assignment", "create", "--assignee-object-id", quien, "--assignee-principal-type", "ServicePrincipal", "--role", ROL, "--scope", com["id"])
+for _ in range(12):      # una identidad nueva tarda unos segundos en aparecer en el directorio
+    r = subprocess.run(["az", "role", "assignment", "create", "--assignee-object-id", quien, "--assignee-principal-type", "ServicePrincipal", "--role", ROL, "--scope", com["id"], "-o", "none"], capture_output=True, text=True)
+    if not r.returncode: break
+    time.sleep(10)
+else: raise SystemExit(r.stderr)
 print("permiso: listo\nremitente:", remitente)
