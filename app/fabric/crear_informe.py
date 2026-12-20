@@ -29,7 +29,7 @@ columna = lambda i, p, t, c, v: vis(i, "clusteredColumnChart", p, t, {"Category"
 dato = lambda i, p, t, v: vis(i, "card", p, t, {"Values": [v]}, **num)
 filtro = lambda i, p, t, c: vis(i, "slicer", p, t, {"Values": [c]}, (c, 1), data=prop(mode=txt("Dropdown")), header=prop(show=lit("false")))
 reloj = lambda i, p: vis(i, "gauge", p, "Ticket promedio contra la meta de S/ 500", {"Y": [T], "TargetValue": ["*Meta"], "MaxValue": ["*Tope"]}, dataPoint=prop(fill={"solid": {"color": {"expr": {"Measure": {"Expression": {"SourceRef": {"Entity": H}}, "Property": "Color del semáforo"}}}}}, target=col("#121A42")))
-combo = lambda i, p: columna(i, p, "Ticket promedio por mes (meta: S/ 500)", "dim_fecha.mes", T)
+combo = lambda i, p: destacar(columna(i, p, "Ticket promedio por mes. Naranja: el más alto", "dim_fecha.mes", T), "Color 6", True)
 def boton_detalle(i, destino, p=(930, 546, 320, 44), apagado="Elija una barra para ver su detalle"):
     """Se activa al elegir una barra. Hace lo mismo que el clic derecho, Obtener detalles."""
     letra = lambda estado, t, c: {"properties": {"text": txt(t), "fontSize": lit("12D"), "bold": lit("true"), "fontColor": col(c)}, "selector": {"id": estado}}
@@ -46,12 +46,21 @@ def fondo_de(v, c, radio=14):
     x["singleVisual"]["vcObjects"] = m; v["config"] = json.dumps(x); return v
 blanca = lambda i, p, *l: fondo_de(nota(i, p, *l), "#FFFFFF")
 lectura = dict(labels=prop(fontSize=lit("15D"), fontFamily=LETRA, color=col("#121A42")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
+grande = lambda tam, color: dict(labels=prop(fontSize=lit(f"{tam}D"), fontFamily=LETRA, color=col(color), bold=lit("true")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
 def fila(i, y, alto, rotulo, ingles, contenido, ancho=560, lado=200):
     """Una fila de ficha: rótulo azul a la izquierda y su texto a la derecha, que sale de una medida."""
     r = fondo_de(nota(i + "r", (30, y, lado, alto), (rotulo, "15pt", "#ffffff", "bold"), (ingles, "9pt", "#b9c2ee", "normal")), "#121A42")
     p = (30 + lado + 10, y, ancho, alto)
     return [r, vis(i + "c", "card", p, "", {"Values": [contenido]}, **lectura)]
-grafico_adicional = lambda i, p: barra(i, p, "Órdenes con un servicio adicional, por asesor", "dim_asesor.asesor", "*% con adicional")
+LINEA_META = [{"properties": {"show": lit("true"), "displayName": txt("Meta S/ 500"), "value": lit("500D"), "lineColor": col("#121A42"), "style": txt("dashed"), "dataLabelShow": lit("true"), "dataLabelText": txt("Name"), "dataLabelColor": col("#121A42")}, "selector": {"id": "1"}}]
+def destacar(v, medida=None, meta=False):
+    """Atributos preatentivos: una sola barra naranja y el resto gris, cifras en negrita y, si se pide, la línea de la meta."""
+    x = json.loads(v["config"]); o = x["singleVisual"]["objects"]
+    if medida: o["dataPoint"] = [{"properties": {"fill": {"solid": {"color": {"expr": {"Measure": {"Expression": {"SourceRef": {"Entity": H}}, "Property": medida}}}}}}, "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}}]
+    o["labels"][0]["properties"].update(bold=lit("true"), color=col("#121A42"))
+    if meta: o["labels"][0]["properties"]["labelPosition"] = txt("InsideBase"); o["y1AxisReferenceLine"] = LINEA_META      # la cifra va en la base y no choca con la línea
+    v["config"] = json.dumps(x); return v
+grafico_adicional = lambda i, p: destacar(barra(i, p, "Órdenes con un servicio adicional, por asesor", "dim_asesor.asesor", "*% con adicional"), "Color 2")
 # ---------- La historia, con la estructura de los portafolios: inicio, caso de negocio, indicador, dashboard y reporte.
 h1 = hoja("p1", "Inicio", [tit("a1", "¿Llega el taller a la meta de ticket promedio?", "Taller Andino. Empresa y datos ficticios. Fuente: data warehouse TALLER_WH."), reloj("a2", (30, 108, 600, 450)), combo("a3", (650, 108, 600, 398)), boton_detalle("a8", "detalle_mes", (650, 516, 600, 42), "Elija un mes para ver sus órdenes")] + [
     blanca(f"a{4 + n}", (30 + 308 * n, 572, 296, 118), (t, "15pt", "#2b54f0", "bold"), (d, "12pt", "#121a42", "normal")) for n, (t, d) in enumerate([
@@ -70,15 +79,19 @@ h3 = hoja("p3", "Indicador", [tit("b1", "Indicador: ticket promedio mensual", "C
     *fila("b5", 422, 146, "Impacto económico", "Economic impact", "*Impacto del indicador"),
     fondo_de(nota("b6", (30, 578, 200, 112), ("Rangos", "15pt", "#ffffff", "bold"), ("Ranges", "9pt", "#b9c2ee", "normal")), "#121A42"),
     rango("b7", 240, "#12A37F", "#ffffff", "Verde", "S/ 500 o más"), rango("b8", 430, "#FFB81F", "#121a42", "Amarillo", "De S/ 400 a menos de S/ 500"), rango("b9", 620, "#D93A54", "#ffffff", "Rojo", "Menos de S/ 400"),
-    dato("b10", (820, 108, 430, 130), "Ticket promedio actual", T), barra("b11", (820, 250, 430, 384), "Ticket promedio por asesor", "dim_asesor.asesor", T), boton_detalle("b12", "detalle_asesor", (820, 646, 430, 44), "Elija un asesor para ver sus órdenes")])
-h4 = hoja("p4", "Dashboard", [tit("c1", "Dashboard de Taller Andino", "Filtre por asesor, mes o marca. Para ver las órdenes, elija una barra y pulse el botón de abajo."), filtro("c2", (30, 104, 296, 78), "Asesor", "dim_asesor.asesor"), filtro("c3", (338, 104, 296, 78), "Mes", "dim_fecha.mes"), filtro("c4", (646, 104, 296, 78), "Marca del auto", "dim_vehiculo.marca"), vis("c14", "card", (954, 104, 296, 78), "Último pago registrado", {"Values": ["*Último pago"]}, **frase),
+    dato("b10", (820, 108, 430, 130), "Ticket promedio actual", T), destacar(barra("b11", (820, 250, 430, 384), "Ticket promedio por asesor", "dim_asesor.asesor", T), "Color 1", True), boton_detalle("b12", "detalle_asesor", (820, 646, 430, 44), "Elija un asesor para ver sus órdenes")])
+h4 = hoja("p4", "Dashboard", [tit("c1", "Dashboard de Taller Andino", "Filtre por asesor, mes o marca. Naranja: el valor más alto. Para ver las órdenes, elija una barra y pulse el botón de abajo."), filtro("c2", (30, 104, 296, 78), "Asesor", "dim_asesor.asesor"), filtro("c3", (338, 104, 296, 78), "Mes", "dim_fecha.mes"), filtro("c4", (646, 104, 296, 78), "Marca del auto", "dim_vehiculo.marca"), vis("c14", "card", (954, 104, 296, 78), "Último pago registrado", {"Values": ["*Último pago"]}, **frase),
     reloj("c15", (30, 194, 604, 240)), dato("c5", (646, 194, 296, 114), "Ticket promedio", T), dato("c6", (954, 194, 296, 114), "Monto pagado", M), dato("c7", (646, 320, 296, 114), "Cotizaciones aprobadas", "*% aprobadas"), dato("c8", (954, 320, 296, 114), "Horas del ingreso a la entrega", "*Horas de ciclo"),
-    columna("c9", (30, 446, 604, 204), "Monto pagado por mes", "dim_fecha.mes", M), barra("c10", (646, 446, 296, 204), "Ticket por asesor", "dim_asesor.asesor", T), barra("c11", (954, 446, 296, 204), "Órdenes con adicional", "dim_asesor.asesor", "*% con adicional"), boton_detalle("c12", "detalle_mes", (30, 658, 604, 38), "Elija un mes para ver sus órdenes"), boton_detalle("c13", "detalle_asesor", (646, 658, 604, 38), "Elija un asesor para ver sus órdenes")])
+    destacar(columna("c9", (30, 446, 604, 204), "Monto pagado por mes", "dim_fecha.mes", M), "Color del mes"), destacar(barra("c10", (646, 446, 296, 204), "Ticket por asesor", "dim_asesor.asesor", T), "Color 1"), destacar(barra("c11", (954, 446, 296, 204), "Órdenes con adicional", "dim_asesor.asesor", "*% con adicional"), "Color 2"), boton_detalle("c12", "detalle_mes", (30, 658, 604, 38), "Elija un mes para ver sus órdenes"), boton_detalle("c13", "detalle_asesor", (646, 658, 604, 38), "Elija un asesor para ver sus órdenes")])
 dos_tickets = vis("f2", "clusteredColumnChart", (30, 104, 740, 290), "Ticket promedio por mes, en soles: con y sin un servicio adicional", {"Category": ["dim_fecha.mes"], "Y": ["*Ticket con adicional", "*Ticket sin adicional"]}, ("dim_fecha.mes", 1), **{**azul, "labels": prop(show=lit("true"), fontSize=lit("11D"), labelPrecision=lit("0L"), labelDisplayUnits=lit("1D")), "legend": prop(show=lit("true"), position=txt("Top"), fontSize=lit("11D")),
     "dataPoint": [{"properties": {"fill": col("#FF6A3D")}, "selector": {"metadata": ref("*Ticket con adicional")}}, {"properties": {"fill": col("#B4BAD0")}, "selector": {"metadata": ref("*Ticket sin adicional")}}]})
-h5 = hoja("p5", "Reporte", [tit("f1", "Reporte: cada auto que sale sin un adicional baja el ticket", "La historia en tres pasos. Naranja: órdenes con un servicio adicional. Gris: órdenes sin él."),
-    dos_tickets, boton_detalle("f3", "detalle_mes", (30, 402, 740, 38), "Elija un mes para ver sus órdenes"), grafico_adicional("f4", (790, 104, 460, 290)), boton_detalle("f5", "detalle_asesor", (790, 402, 460, 38), "Elija un asesor para ver sus órdenes"),
-    *fila("f6", 452, 74, "¿Qué pasa?", "What", "*Historia qué pasa", 990, 220), *fila("f7", 534, 74, "¿Por qué importa?", "So what", "*Historia por qué importa", 990, 220), *fila("f8", 616, 74, "¿Qué hacer?", "Now what", "*Historia qué hacer", 990, 220)])
+def paso(i, y, rotulo, ingles, cifra, contenido, letra=24):
+    """Un paso de la historia: rótulo, la cifra clave en grande y naranja, y la explicación."""
+    r, c = fila(i, y, 74, rotulo, ingles, contenido, 750, 220); x = json.loads(c["config"]); c["x"] = 500; x["layouts"][0]["position"]["x"] = 500; c["config"] = json.dumps(x)
+    return [r, vis(i + "n", "card", (260, y, 230, 74), "", {"Values": [cifra]}, **grande(letra, "#FF6A3D")), c]
+h5 = hoja("p5", "Reporte", [tit("f1", "Reporte: cada auto que sale sin un adicional baja el ticket", "Naranja: órdenes con un servicio adicional, y el asesor que más los vende. Solo el naranja pasa la línea de la meta."),
+    destacar(dos_tickets, meta=True), boton_detalle("f3", "detalle_mes", (30, 402, 740, 38), "Elija un mes para ver sus órdenes"), grafico_adicional("f4", (790, 104, 460, 290)), boton_detalle("f5", "detalle_asesor", (790, 402, 460, 38), "Elija un asesor para ver sus órdenes"),
+    *paso("f6", 452, "¿Qué pasa?", "What", "*Cifra qué pasa", "*Historia qué pasa"), *paso("f7", 534, "¿Por qué importa?", "So what", "*Cifra por qué importa", "*Historia por qué importa"), *paso("f8", 616, "¿Qué hacer?", "Now what", "*Cifra qué hacer", "*Historia qué hacer", 17)])
 def medidas_historia():
     """Textos que se escriben solos con los datos. Cambian con los filtros."""
     soles = lambda x: f'"S/ " & FORMAT({x}, "#,0")'
@@ -87,6 +100,8 @@ def medidas_historia():
     fin = 'FORMAT(CALCULATE(MAX(hecho_ordenes[fecha]), hecho_ordenes[pagada] = 1), "dd/MM/yyyy")'
     return {"Último pago": fin,
         "Color del semáforo": 'VAR t = [Ticket promedio] RETURN IF(t >= [Meta], "#12A37F", IF(t >= 400, "#FFB81F", "#D93A54"))',
+        "Color del mes": 'VAR t = MAXX(ALL(dim_fecha[mes]), [Monto pagado]) RETURN IF([Monto pagado] = t, "#FF6A3D", "#C9CCD6")',
+        "Cifra qué pasa": soles("[Ticket promedio]"), "Cifra por qué importa": f'IF([Ticket promedio] >= [Meta], "Meta cumplida", {soles("[Ingreso por alcanzar]")})', "Cifra qué hacer": "[Ganador 2]",
         "Ticket con adicional": con, "Ticket sin adicional": sin,
         "Definición del indicador": '"Monto promedio que paga un cliente por cada orden. Si sube, el taller gana más con los mismos autos."',
         "Fórmula del indicador": '"Monto pagado  ÷  Órdenes pagadas"',
@@ -145,7 +160,6 @@ def titulo_pregunta(i, n, texto, por_asesor):
     runs = [{"value": f"{n}. ", "textStyle": {"fontSize": "20pt", "color": "#ff6a3d", "fontWeight": "bold"}}] + con_negrita(n, texto)
     periodo = [{"value": "Incluye todos los meses. Puede elegir un asesor." if por_asesor else "Incluye todos los meses, salvo que elija uno.", "textStyle": {"fontSize": "10pt", "color": "#59617f"}}]
     return caja(pos(30, 46, 1220, 76), {"id": i, "visualType": "textbox", "drillFilterOtherVisuals": True, "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": runs}, {"textRuns": periodo}]}}]}, "vcObjects": {"background": prop(show=lit("false"))}})
-grande = lambda tam, color: dict(labels=prop(fontSize=lit(f"{tam}D"), fontFamily=LETRA, color=col(color), bold=lit("true")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
 TITULOS = {"*Ingreso por servicio": "Ingreso", "*% con adicional": "Órdenes con un servicio adicional", "*% aprobadas": "Cotizaciones aprobadas", "*Horas de ciclo": "Horas del ingreso a la entrega"}
 def oscura(v):
     """Tarjeta azul oscuro: la respuesta es lo último que se lee y debe pesar más."""
