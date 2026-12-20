@@ -10,14 +10,14 @@ ref = lambda q: f"Min({ent(q)}.{nom(q)})" if q[0] == "^" else ent(q) + "." + nom
 campo = lambda q: {("Measure" if q[0] == "*" else "Column"): {"Expression": {"SourceRef": {"Source": ent(q)}}, "Property": nom(q)}}
 sel = lambda q: {**({"Aggregation": {"Expression": campo(q), "Function": 3}} if q[0] == "^" else campo(q)), "Name": ref(q)}
 ENCABEZADOS = {"orden_id": "Orden", "mes": "Mes", "cliente": "Cliente", "placa": "Placa", "modelo": "Modelo", "asesor": "Asesor", "estado": "Estado", "Horas de ciclo": "Horas", "Monto pagado": "Pagado", "Ingreso por servicio": "Ingreso"}
-marco = lambda t: {"title": prop(show=lit("true" if t else "false"), text=txt(t), fontSize=lit("13D"), bold=lit("true"), fontColor=col("#121a42")), "background": prop(show=lit("true"), color=col("#FFFFFF"), transparency=lit("0D")), "border": prop(show=lit("true"), color=col("#E1E5F2"), radius=lit("12D"))}
+marco = lambda t: {"title": prop(show=lit("true" if t else "false"), text=txt(t), fontSize=lit("13D"), bold=lit("true"), fontColor=col("#121a42")), "background": prop(show=lit("true"), color=col("#FFFFFF"), transparency=lit("0D")), "border": prop(show=lit("true"), color=col("#FFFFFF"), radius=lit("14D")), "dropShadow": prop(show=lit("true"), preset=txt("Custom"), position=txt("Outer"), color=col("#121A42"), transparency=lit("88D"), shadowBlur=lit("14D"), shadowSpread=lit("1D"), shadowDistance=lit("3D"), angle=lit("90D")), "padding": prop(left=lit("14D"), right=lit("14D"), top=lit("10D"), bottom=lit("10D"))}
 caja = lambda p, c: {**p, "z": 0, "config": json.dumps({"name": c.pop("id"), "layouts": [{"id": 0, "position": {**p, "z": 0}}], "singleVisual": c}), "filters": "[]"}
 pos = lambda x, y, w, h: {"x": x, "y": y, "width": w, "height": h}
 todos = lambda r: list(dict.fromkeys(q for l in r.values() for q in l))
 consulta = lambda r, o: {"Version": 2, "From": [{"Name": e, "Entity": e, "Type": 0} for e in dict.fromkeys(ent(q) for q in todos(r))], "Select": [sel(q) for q in todos(r)], **({"OrderBy": [{"Direction": o[1], "Expression": {k: v for k, v in sel(o[0]).items() if k != "Name"}}]} if o else {})}
 vis = lambda i, t, p, titulo, roles, orden=None, **ob: caja(pos(*p), {"id": i, "visualType": t, "projections": {k: [{"queryRef": ref(q), **({"active": True} if t != "tableEx" and q[0] not in "*^" else {})} for q in l] for k, l in roles.items()}, "prototypeQuery": consulta(roles, orden), **({"columnProperties": {ref(q): {"displayName": ENCABEZADOS[nom(q)]} for q in roles["Values"] if nom(q) in ENCABEZADOS}} if t == "tableEx" else {}), "drillFilterOtherVisuals": True, "objects": ob, "vcObjects": marco(titulo)})
 nota = lambda i, p, *l: caja(pos(*p), {"id": i, "visualType": "textbox", "drillFilterOtherVisuals": True, "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": [{"value": a, "textStyle": {"fontSize": b, "color": c, "fontWeight": d}}]} for a, b, c, d in l]}}]}, "vcObjects": {"background": prop(show=lit("false"))}})
-hoja = lambda i, n, v, f="[]": {"name": i, "displayName": n, "displayOption": 1, "width": 1280, "height": 720, "filters": f, "config": json.dumps({"objects": {"background": prop(color=col("#F3F5FE"), transparency=lit("0D"))}}), "visualContainers": v}
+hoja = lambda i, n, v, f="[]": {"name": i, "displayName": n, "displayOption": 1, "width": 1280, "height": 720, "filters": f, "config": json.dumps({"objects": {"background": prop(color=col("#EEF1FA"), transparency=lit("0D"))}}), "visualContainers": v}
 azul = dict(dataPoint=prop(defaultColor=col("#2B54F0"), fill=col("#2B54F0")), labels=prop(show=lit("true"), fontSize=lit("11D")), valueAxis=prop(show=lit("false"), gridlineShow=lit("false"), showAxisTitle=lit("false")), categoryAxis=prop(showAxisTitle=lit("false"), fontSize=lit("11D")))
 num = dict(labels=prop(fontSize=lit("26D"), color=col("#121A42"), labelDisplayUnits=lit("1D")), categoryLabels=prop(show=lit("false")))
 frase = dict(labels=prop(fontSize=lit("15D"), color=col("#121A42")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
@@ -29,9 +29,19 @@ dato = lambda i, p, t, v: vis(i, "card", p, t, {"Values": [v]}, **num)
 filtro = lambda i, p, t, c: vis(i, "slicer", p, t, {"Values": [c]}, (c, 1), data=prop(mode=txt("Dropdown")), header=prop(show=lit("false")))
 reloj = lambda i, p: vis(i, "gauge", p, "Ticket promedio contra la meta de S/ 500", {"Y": [T], "TargetValue": ["*Meta"], "MaxValue": ["*Tope"]}, dataPoint=prop(fill=col("#2B54F0"), target=col("#121A42")))
 combo = lambda i, p: columna(i, p, "Ticket promedio por mes (meta: S/ 500)", "dim_fecha.mes", T)
-h1 = hoja("p1", "Inicio", [tit("a1", "¿Llega el taller a la meta de ticket promedio?", "Taller Andino. Empresa y datos ficticios. Fuente: data warehouse TALLER_WH."), reloj("a2", (30, 120, 600, 350)), combo("a3", (650, 120, 600, 350))] + [vis(i, "card", (30 + 308 * n, 490, 296, 200), t, {"Values": [m]}, **frase) for n, (i, t, m) in enumerate([("a4", "¿Qué pasa?", "*Qué pasa"), ("a5", "¿Por qué?", "*Por qué"), ("a6", "¿Cuánto cuesta?", "*Cuánto cuesta")])] + [nota("a7", (954, 490, 296, 200), ("¿Qué hacer?", "13pt", "#121a42", "bold"), ("Ofrecer un servicio adicional en cada ingreso y medir el cambio a 30 días.", "15pt", "#121a42", "normal"))])
-h2 = hoja("p2", "Indicador", [tit("b1", "Indicador: ticket promedio", "Cuánto paga en promedio un cliente por cada orden atendida."), reloj("b2", (30, 120, 600, 330)), nota("b3", (660, 120, 590, 330), ("Fórmula: monto pagado / órdenes pagadas", "16pt", "#121a42", "bold"), ("Meta: S/ 500 por orden. Frecuencia: mensual.", "14pt", "#121a42", "normal"), ("Verde: S/ 500 o más. Amarillo: de S/ 400 a menos de S/ 500. Rojo: menos de S/ 400.", "14pt", "#121a42", "normal"), ("Nace en el paso «Paga el servicio» del proceso.", "14pt", "#121a42", "normal")), dato("b4", (30, 470, 296, 200), "Ticket promedio", T), dato("b5", (338, 470, 296, 200), "Monto pagado", M), dato("b6", (646, 470, 296, 200), "Órdenes pagadas", P), dato("b7", (954, 470, 296, 200), "Ingreso por alcanzar", "*Ingreso por alcanzar")])
-h3 = hoja("p3", "Tablero", [tit("c1", "Tablero general", "Elija un asesor, un mes o una marca de auto. Clic derecho en un asesor: Obtener detalles."), filtro("c2", (30, 115, 390, 84), "Asesor", "dim_asesor.asesor"), filtro("c3", (445, 115, 390, 84), "Mes", "dim_fecha.mes"), filtro("c4", (860, 115, 390, 84), "Marca del auto", "dim_vehiculo.marca"), dato("c5", (30, 212, 296, 120), "Ticket promedio", T), dato("c6", (338, 212, 296, 120), "Monto pagado", M), dato("c7", (646, 212, 296, 120), "Cotizaciones aprobadas", "*% aprobadas"), dato("c8", (954, 212, 296, 120), "Horas del ingreso a la entrega", "*Horas de ciclo"), columna("c9", (30, 345, 600, 350), "Monto pagado por mes", "dim_fecha.mes", M), barra("c10", (650, 345, 295, 350), "Ticket por asesor", "dim_asesor.asesor", T), barra("c11", (955, 345, 295, 350), "Órdenes con adicional", "dim_asesor.asesor", "*% con adicional")])
+def boton_detalle(i, destino, p=(930, 546, 320, 44), apagado="Elija una barra para ver su detalle"):
+    """Se activa al elegir una barra. Hace lo mismo que el clic derecho, Obtener detalles."""
+    letra = lambda estado, t, c: {"properties": {"text": txt(t), "fontSize": lit("12D"), "bold": lit("true"), "fontColor": col(c)}, "selector": {"id": estado}}
+    fondo = lambda estado, c: {"properties": {"fillColor": col(c), "transparency": lit("0D")}, "selector": {"id": estado}}
+    mostrar = {"properties": {"show": lit("true")}}
+    return caja(pos(*p), {"id": i, "visualType": "actionButton", "drillFilterOtherVisuals": True, "objects": {"icon": [{"properties": {"shapeType": txt("blank")}, "selector": {"id": "default"}}],
+        "text": [mostrar, letra("default", "Ver detalle de la barra", "#FFFFFF"), letra("disabled", apagado, "#59617F")],
+        "shape": [{"properties": {"tileShape": txt("rectangleRounded"), "rectangleRoundedCurve": lit("10L")}, "selector": {"id": "default"}}],
+        "outline": [{"properties": {"show": lit("false")}}],
+        "fill": [mostrar, fondo("default", "#2B54F0"), fondo("disabled", "#DDE3F8")]}, "vcObjects": {"visualLink": prop(show=lit("true"), type=txt("Drillthrough"), drillthroughSection=txt(destino)), "background": prop(show=lit("false"))}})
+h1 = hoja("p1", "Inicio", [tit("a1", "¿Llega el taller a la meta de ticket promedio?", "Taller Andino. Empresa y datos ficticios. Fuente: data warehouse TALLER_WH."), reloj("a2", (30, 120, 600, 350)), combo("a3", (650, 120, 600, 298)), boton_detalle("a8", "detalle_mes", (650, 428, 600, 42), "Elija un mes para ver sus órdenes")] + [vis(i, "card", (30 + 308 * n, 490, 296, 200), t, {"Values": [m]}, **frase) for n, (i, t, m) in enumerate([("a4", "¿Qué pasa?", "*Qué pasa"), ("a5", "¿Por qué?", "*Por qué"), ("a6", "¿Cuánto cuesta?", "*Cuánto cuesta")])] + [nota("a7", (954, 490, 296, 200), ("¿Qué hacer?", "13pt", "#121a42", "bold"), ("Ofrecer un servicio adicional en cada ingreso y medir el cambio a 30 días.", "15pt", "#121a42", "normal"))])
+h2 = hoja("p2", "Indicador", [tit("b1", "Indicador: ticket promedio", "Cuánto paga en promedio un cliente por cada orden atendida."), reloj("b2", (30, 120, 600, 400)), barra("b8", (660, 270, 590, 200), "Ticket promedio por asesor", "dim_asesor.asesor", T), boton_detalle("b9", "detalle_asesor", (660, 480, 590, 40), "Elija un asesor para ver sus órdenes"), nota("b3", (660, 114, 590, 150), ("Fórmula: monto pagado / órdenes pagadas", "16pt", "#121a42", "bold"), ("Meta: S/ 500 por orden. Frecuencia: mensual.", "14pt", "#121a42", "normal"), ("Verde: S/ 500 o más. Amarillo: de S/ 400 a menos de S/ 500. Rojo: menos de S/ 400.", "14pt", "#121a42", "normal"), ("Nace en el paso «Paga el servicio» del proceso.", "14pt", "#121a42", "normal")), dato("b4", (30, 534, 296, 156), "Ticket promedio", T), dato("b5", (338, 534, 296, 156), "Monto pagado", M), dato("b6", (646, 534, 296, 156), "Órdenes pagadas", P), dato("b7", (954, 534, 296, 156), "Ingreso por alcanzar", "*Ingreso por alcanzar")])
+h3 = hoja("p3", "Tablero", [tit("c1", "Tablero general", "Elija un asesor, un mes o una marca de auto. Para ver las órdenes, elija una barra y pulse el botón de abajo."), filtro("c2", (30, 115, 390, 84), "Asesor", "dim_asesor.asesor"), filtro("c3", (445, 115, 390, 84), "Mes", "dim_fecha.mes"), filtro("c4", (860, 115, 390, 84), "Marca del auto", "dim_vehiculo.marca"), dato("c5", (30, 212, 296, 120), "Ticket promedio", T), dato("c6", (338, 212, 296, 120), "Monto pagado", M), dato("c7", (646, 212, 296, 120), "Cotizaciones aprobadas", "*% aprobadas"), dato("c8", (954, 212, 296, 120), "Horas del ingreso a la entrega", "*Horas de ciclo"), columna("c9", (30, 345, 600, 300), "Monto pagado por mes", "dim_fecha.mes", M), barra("c10", (650, 345, 295, 300), "Ticket por asesor", "dim_asesor.asesor", T), barra("c11", (955, 345, 295, 300), "Órdenes con adicional", "dim_asesor.asesor", "*% con adicional"), boton_detalle("c12", "detalle_mes", (30, 656, 600, 40), "Elija un mes para ver sus órdenes"), boton_detalle("c13", "detalle_asesor", (650, 656, 600, 40), "Elija un asesor para ver sus órdenes")])
 # ---------- Diez preguntas, con el formato de los portafolios: pregunta arriba, gráfico al centro y respuesta escrita.
 # Atributos preatentivos, para ver la respuesta antes de leerla:
 #   color: una sola barra naranja y el resto gris    posición: de mayor a menor, y la línea de la meta
@@ -69,7 +79,6 @@ def medidas_nuevas():
         r[f"Valor {n}"] = f'VAR t = {tabla} RETURN "{"S/ " if fmt[0] == "S" else ""}" & {valor} & "{" h" if m == "*Horas de ciclo" else ""}"'
         r[f"Color {n}"] = f'VAR t = MAXX(ALL({dax(c)}), {dax(m)}) RETURN IF({dax(m)} = t, "#FF6A3D", "#C9CCD6")'
     return r
-navegar = lambda i: caja(pos(20, 4, 1240, 34), {"id": i, "visualType": "pageNavigator", "drillFilterOtherVisuals": True, "objects": {"pages": prop(showHiddenPages=lit("false"), showTooltipPages=lit("false")), "text": [{"properties": {"fontSize": lit("9D")}, "selector": {"id": "default"}}]}})
 volver = lambda i: caja(pos(24, 18, 44, 44), {"id": i, "visualType": "actionButton", "drillFilterOtherVisuals": True, "objects": {"icon": [{"properties": {"shapeType": txt("back")}, "selector": {"id": "default"}}]}, "vcObjects": {"visualLink": prop(show=lit("true"), type=txt("Back")), "background": prop(show=lit("false"))}})
 # Palabras de cada pregunta que van en negrita
 CLAVES = {1: ["asesor", "mayor ticket promedio"], 2: ["asesor", "más servicios adicionales"], 3: ["servicio", "más ingreso"], 4: ["marca", "más ingreso"], 5: ["modelo", "mayor ticket promedio"], 6: ["mes", "más alto", "ticket promedio"], 7: ["día de la semana", "más"], 8: ["medio de pago", "más"], 9: ["asesor", "más cotizaciones aprobadas"], 10: ["marca", "tarda más"]}
@@ -81,15 +90,12 @@ def titulo_pregunta(i, n, texto, por_asesor):
     periodo = [{"value": "Incluye todos los meses. Puede elegir un asesor." if por_asesor else "Incluye todos los meses, salvo que elija uno.", "textStyle": {"fontSize": "10pt", "color": "#59617f"}}]
     return caja(pos(30, 46, 1220, 76), {"id": i, "visualType": "textbox", "drillFilterOtherVisuals": True, "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": runs}, {"textRuns": periodo}]}}]}, "vcObjects": {"background": prop(show=lit("false"))}})
 grande = lambda tam, color: dict(labels=prop(fontSize=lit(f"{tam}D"), color=col(color), bold=lit("true")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
-def boton_detalle(i, destino):
-    """Se activa al elegir una barra. Hace lo mismo que el clic derecho, Obtener detalles."""
-    letra = lambda estado, t, c: {"properties": {"text": txt(t), "fontSize": lit("12D"), "bold": lit("true"), "fontColor": col(c)}, "selector": {"id": estado}}
-    fondo = lambda estado, c: {"properties": {"fillColor": col(c), "transparency": lit("0D")}, "selector": {"id": estado}}
-    mostrar = {"properties": {"show": lit("true")}}
-    return caja(pos(930, 546, 320, 44), {"id": i, "visualType": "actionButton", "drillFilterOtherVisuals": True, "objects": {"icon": [{"properties": {"shapeType": txt("blank")}, "selector": {"id": "default"}}],
-        "text": [mostrar, letra("default", "Ver detalle de la barra", "#FFFFFF"), letra("disabled", "Elija una barra para ver su detalle", "#59617F")],
-        "fill": [mostrar, fondo("default", "#2B54F0"), fondo("disabled", "#E3E7FA")]}, "vcObjects": {"visualLink": prop(show=lit("true"), type=txt("Drillthrough"), drillthroughSection=txt(destino)), "background": prop(show=lit("false"))}})
 TITULOS = {"*Ingreso por servicio": "Ingreso", "*% con adicional": "Órdenes con un servicio adicional", "*% aprobadas": "Cotizaciones aprobadas", "*Horas de ciclo": "Horas del ingreso a la entrega"}
+def oscura(v):
+    """Tarjeta azul oscuro: la respuesta es lo último que se lee y debe pesar más."""
+    x = json.loads(v["config"]); m = x["singleVisual"]["vcObjects"]
+    m["background"], m["border"] = prop(show=lit("true"), color=col("#121A42"), transparency=lit("0D")), prop(show=lit("true"), color=col("#121A42"), radius=lit("14D"))
+    m["title"][0]["properties"]["fontColor"] = col("#FFB81F"); v["config"] = json.dumps(x); return v
 def pagina_pregunta(n, pregunta, c, m, fmt, frase_, vinculo, decision, limite):
     q = f"q{n}"; tiempo = ent(c) == "dim_fecha"; destino = "detalle_" + next(k for k, _, x in CAMPOS if x == c)
     color = [{"properties": {"fill": {"solid": {"color": {"expr": {"Measure": {"Expression": {"SourceRef": {"Entity": H}}, "Property": f"Color {n}"}}}}}}, "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}}]
@@ -100,24 +106,51 @@ def pagina_pregunta(n, pregunta, c, m, fmt, frase_, vinculo, decision, limite):
     graf = vis(q + "g", "clusteredColumnChart" if tiempo else "clusteredBarChart", (30, 126, 880, 464), f"{TITULOS.get(m, nom(m))} por {eje}", {"Category": [c], "Y": [m]}, (c, 1) if tiempo else (m, 2), **objetos)
     corte = ("Asesor", "dim_asesor.asesor") if tiempo or c == H + ".medio_pago" else ("Mes", "dim_fecha.mes")
     tarjeta = lambda i, p, t, med, ob: vis(q + i, "card", p, t, {"Values": [med]}, **ob)
-    return hoja(f"pregunta{n}", f"Pregunta {n}", [navegar(q + "n"), titulo_pregunta(q + "t", n, pregunta, corte[0] == "Asesor"), graf, filtro(q + "f", (930, 126, 320, 76), *corte),
+    return hoja(f"pregunta{n}", f"Pregunta {n}", [titulo_pregunta(q + "t", n, pregunta, corte[0] == "Asesor"), graf, filtro(q + "f", (930, 126, 320, 76), *corte),
         tarjeta("w", (930, 212, 320, 78), "Destaca", f"*Ganador {n}", grande(18, "#FF6A3D")), tarjeta("v", (930, 298, 320, 78), TITULOS.get(m, nom(m)), f"*Valor {n}", grande(24, "#FF6A3D")),
         nota(q + "l", (930, 382, 320, 160), ("Decisión sugerida", "11pt", "#121a42", "bold"), (decision, "10pt", "#59617f", "normal"), ("Límite del análisis", "11pt", "#121a42", "bold"), (limite, "10pt", "#59617f", "normal")),
-        boton_detalle(q + "b", destino), tarjeta("r", (30, 602, 1220, 92), "Respuesta", f"*Respuesta {n}", grande(17, "#121A42"))])
+        boton_detalle(q + "b", destino), oscura(tarjeta("r", (30, 602, 1220, 92), "Respuesta", f"*Respuesta {n}", grande(18, "#FFFFFF")))])
 # Una página de detalle por campo. Se llega con clic derecho desde cualquier gráfico que use ese campo.
 CAMPOS = [("asesor", "Detalle por asesor", "dim_asesor.asesor"), ("servicio", "Detalle por servicio", "dim_servicio.servicio"), ("marca", "Detalle por marca", "dim_vehiculo.marca"), ("modelo", "Detalle por modelo", "dim_vehiculo.modelo"), ("mes", "Detalle por mes", "dim_fecha.mes"), ("dia", "Detalle por día", "dim_fecha.dia_semana"), ("medio", "Detalle por medio de pago", H + ".medio_pago")]
+def tabla(cols):
+    """Encabezado oscuro, filas alternadas y columnas que llenan el ancho."""
+    return {"grid": prop(textSize=lit("11D"), gridVertical=lit("false"), gridHorizontal=lit("false"), rowPadding=lit("4D"), outlineColor=col("#121A42")),
+        "columnHeaders": prop(backColor=col("#121A42"), fontColor=col("#FFFFFF"), bold=lit("true"), autoSizeColumnWidth=lit("false")),
+        "values": prop(backColorPrimary=col("#FFFFFF"), backColorSecondary=col("#F3F5FD"), fontColorPrimary=col("#121A42"), fontColorSecondary=col("#121A42")),
+        "total": prop(backColor=col("#E3E7FA"), fontColor=col("#121A42"), bold=lit("true")),
+        "columnWidth": [{"properties": {"value": lit(f"{int(1150 / len(cols)) + a}D")}, "selector": {"metadata": ref(x)}} for x in cols for a in [{"orden_id": -40, "cliente": 40}.get(nom(x), 0)]]}
 def pagina_detalle(clave, titulo, c):
     q = "d" + clave; serv = clave == "servicio"
     cols = [H + ".orden_id" if not serv else "hecho_servicios.orden_id", "dim_fecha.mes", "dim_vehiculo.cliente", "dim_vehiculo.placa", "dim_vehiculo.modelo", "dim_asesor.asesor"] + (["*Ingreso por servicio"] if serv else [H + ".estado", M, "*Horas de ciclo"])
     f = json.dumps([{"name": "F" + clave, "expression": {"Column": {"Expression": {"SourceRef": {"Entity": ent(c)}}, "Property": nom(c)}}, "type": "Categorical", "howCreated": 5}])
     tarjetas = [("Total", "*Ingreso por servicio")] if serv else [("Órdenes pagadas", P), ("Monto pagado", M), ("Ticket promedio", T)]
-    h = hoja("detalle_" + clave, titulo, [volver(q + "v"), nota(q + "t", (80, 14, 640, 60), (titulo, "24pt", "#121a42", "bold")), vis(q + "s", "card", (730, 10, 520, 66), "Elegido", {"Values": ["^" + c]}, **frase)] + [dato(q + str(x), (30 + 410 * x, 86, 396, 110), a, b) for x, (a, b) in enumerate(tarjetas)] + [vis(q + "x", "tableEx", (30, 206, 1220, 494), "Órdenes que forman el número", {"Values": cols}, (cols[0], 2), grid=prop(textSize=lit("11D")))], f)
+    h = hoja("detalle_" + clave, titulo, [volver(q + "v"), nota(q + "t", (80, 14, 640, 60), (titulo, "24pt", "#121a42", "bold")), vis(q + "s", "card", (730, 10, 520, 66), "Elegido", {"Values": ["^" + c]}, **frase)] + [dato(q + str(x), (30 + 410 * x, 86, 396, 110), a, b) for x, (a, b) in enumerate(tarjetas)] + [vis(q + "x", "tableEx", (30, 206, 1220, 494), "Órdenes que forman el número", {"Values": cols}, (cols[0], 2), **tabla(cols))], f)
     x = json.loads(h["config"]); x["visibility"] = 1; h["config"] = json.dumps(x); return h
 preguntas, detalles = [pagina_pregunta(*p) for p in PREGUNTAS], [pagina_detalle(*c) for c in CAMPOS]
 TEMA = {"name": "CY24SU10", "dataColors": ["#2B54F0", "#FF6A3D", "#12A37F", "#FFB81F", "#8D6BF0", "#F0526A", "#59617F", "#7FA0FF"], "foreground": "#141B3C", "background": "#FFFFFF", "tableAccent": "#2B54F0", "textClasses": {"label": {"fontFace": "Segoe UI", "fontSize": 10, "color": "#141B3C"}, "callout": {"fontFace": "Segoe UI Semibold", "fontSize": 26, "color": "#121A42"}, "title": {"fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#121A42"}}, "visualStyles": {"*": {"*": {}}}}
 informe = {"config": json.dumps({"version": "5.59", "themeCollection": {"baseTheme": {"name": "CY24SU10", "version": "5.61", "type": 2}}, "activeSectionIndex": 0, "defaultDrillFilterOtherVisuals": True, "linguisticSchemaSyncVersion": 0, "settings": {"useNewFilterPaneExperience": True, "allowChangeFilterTypes": True, "useStylableVisualContainerHeader": True, "queryLimitOption": 6, "exportDataMode": 1, "useDefaultAggregateDisplayName": True}, "objects": {"section": prop(verticalAlignment=txt("Top")), "outspacePane": prop(expanded=lit("false"))}}), "layoutOptimization": 0, "resourcePackages": [{"resourcePackage": {"disabled": False, "items": [{"name": "CY24SU10", "path": "BaseThemes/CY24SU10.json", "type": 202}], "name": "SharedResources", "type": 2}}], "sections": [h1, h2, h3] + preguntas + detalles}
 informe["pods"] = [{"name": "Pod" + k, "boundSection": "detalle_" + k, "parameters": json.dumps([{"name": "Param_F" + k, "boundFilter": "F" + k, "isLegacySingleSelection": False, "asAggregation": False, "fieldExpr": {"Column": {"Expression": {"SourceRef": {"Entity": ent(x)}}, "Property": nom(x)}}}]), "type": 1, "config": json.dumps({"acceptsFilterContext": 0})} for k, _, x in CAMPOS]
-for n_, h_ in enumerate(informe["sections"]): h_["ordinal"] = n_
+# ---------- Diseño común: menú lateral oscuro, como el de la aplicación, y el contenido a la derecha.
+ANCHO, ALTO, MENU = 1464, 823, 190
+def menu(i):
+    fondo = lambda n, p, c: caja(pos(*p), {"id": i + n, "visualType": "textbox", "drillFilterOtherVisuals": True, "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": [{"value": " "}]}]}}]}, "vcObjects": {"background": prop(show=lit("true"), color=col(c), transparency=lit("0D"))}})
+    estado = lambda e, **k: {"properties": k, "selector": {"id": e}}
+    return [fondo("m1", (0, 0, MENU, ALTO), "#121A42"), fondo("m2", (18, 26, 6, 44), "#FFB81F"),
+        nota(i + "m3", (28, 16, 160, 66), ("Taller Andino", "14pt", "#ffffff", "bold"), ("Informe de gestión", "9pt", "#b9c2ee", "normal")),
+        caja(pos(10, 100, MENU - 20, 640), {"id": i + "m4", "visualType": "pageNavigator", "drillFilterOtherVisuals": True, "objects": {
+            "pages": prop(showHiddenPages=lit("false"), showTooltipPages=lit("false")), "layout": prop(orientation=lit("1D"), cellPadding=lit("6L")),
+            "shape": [estado("default", tileShape=txt("rectangleRounded"), rectangleRoundedCurve=lit("12L"))], "outline": prop(show=lit("false")),
+            "fill": [{"properties": {"show": lit("true")}}, estado("default", fillColor=col("#121A42"), transparency=lit("0D")), estado("hover", fillColor=col("#26326B"), transparency=lit("0D")), estado("selected", fillColor=col("#2B54F0"), transparency=lit("0D"))],
+            "text": [{"properties": {"show": lit("true")}}, estado("default", fontSize=lit("11D"), fontColor=col("#DCE2FF")), estado("hover", fontColor=col("#FFFFFF")), estado("selected", fontSize=lit("11D"), bold=lit("true"), fontColor=col("#FFFFFF"))]}})]
+def vestir(h):
+    """Corre el contenido a la derecha del menú y lo estira a 16:9."""
+    sube, escala = (20, 1.17) if h["name"].startswith("pregunta") else (0, ALTO / 720)
+    for v in h["visualContainers"]: v.update(x=v["x"] + MENU - 5, y=round((v["y"] - sube) * escala), height=round(v["height"] * escala))
+    h["visualContainers"] = menu(h["name"][:2] + h["name"][-3:]) + h["visualContainers"]
+    for z, v in enumerate(h["visualContainers"]):
+        v["z"] = z * 100; x = json.loads(v["config"]); x["layouts"] = [{"id": 0, "position": {k: v[k] for k in ("x", "y", "z", "width", "height")}}]; v["config"] = json.dumps(x)
+    h.update(width=ANCHO, height=ALTO)
+for n_, h_ in enumerate(informe["sections"]): h_["ordinal"] = n_; vestir(h_)
 modelo = fabric.resolve_item_id("TALLER_MODELO", "SemanticModel")
 pbir = {"version": "1.0", "datasetReference": {"byPath": None, "byConnection": {"connectionString": None, "pbiServiceModelId": None, "pbiModelVirtualServerName": "sobe_wowvirtualserver", "pbiModelDatabaseName": str(modelo), "name": "EntityDataSource", "connectionType": "pbiServiceXmlaStyleLive"}}}
 parte = lambda n, d: {"path": n, "payload": base64.b64encode(json.dumps(d).encode()).decode(), "payloadType": "InlineBase64"}
