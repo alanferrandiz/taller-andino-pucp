@@ -117,8 +117,9 @@ d = c.post(ruta + "/getDefinition", lro_wait=True).json()["definition"]
 for p_ in d["parts"]:
     if p_["path"].endswith("tables/hecho_ordenes.tmdl"): p_["payload"] = base64.b64encode(con_medidas(base64.b64decode(p_["payload"]).decode("utf-8-sig")).encode()).decode()
 r = c.post(ruta + "/updateDefinition", json={"definition": {"parts": [p_ for p_ in d["parts"] if p_["path"] != ".platform"]}}, lro_wait=True)
-print("medidas", r.status_code)
+print("medidas", r.status_code, r.text[:800])
 # 2. Crea o actualiza el informe
-existe = [x["id"] for x in c.get(f"/v1/workspaces/{ws}/reports").json()["value"] if x["displayName"] == "Taller Andino"]
-r = c.post(f"/v1/workspaces/{ws}/reports/{existe[0]}/updateDefinition", json=partes) if existe else c.post(f"/v1/workspaces/{ws}/reports", json={"displayName": "Taller Andino", **partes})
-print("actualizado" if existe else "creado", r.status_code, r.text[:600])
+NOMBRE = globals().get("NOMBRE", "Taller Andino")      # otro nombre crea una copia de prueba
+existe = [x["id"] for x in c.get(f"/v1/workspaces/{ws}/reports").json()["value"] if x["displayName"] == NOMBRE]
+r = c.post(f"/v1/workspaces/{ws}/reports/{existe[0]}/updateDefinition", json=partes, lro_wait=True) if existe else c.post(f"/v1/workspaces/{ws}/reports", json={"displayName": NOMBRE, **partes}, lro_wait=True)
+print("actualizado" if existe else "creado", NOMBRE, r.status_code, r.text[:800])
