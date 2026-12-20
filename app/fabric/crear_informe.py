@@ -4,16 +4,18 @@ lit = lambda v: {"expr": {"Literal": {"Value": v}}}
 txt = lambda v: lit("'" + v + "'")
 col = lambda c: {"solid": {"color": txt(c)}}
 prop = lambda **k: [{"properties": k}]
-ent = lambda q: H if q[0] == "*" else q.split(".")[0]
+ent = lambda q: H if q[0] == "*" else q.lstrip("^").split(".")[0]      # * es medida, ^ es el valor elegido de una columna
 nom = lambda q: q[1:] if q[0] == "*" else q.split(".")[1]
-ref = lambda q: ent(q) + "." + nom(q)
-sel = lambda q: {("Measure" if q[0] == "*" else "Column"): {"Expression": {"SourceRef": {"Source": ent(q)}}, "Property": nom(q)}, "Name": ref(q)}
+ref = lambda q: f"Min({ent(q)}.{nom(q)})" if q[0] == "^" else ent(q) + "." + nom(q)
+campo = lambda q: {("Measure" if q[0] == "*" else "Column"): {"Expression": {"SourceRef": {"Source": ent(q)}}, "Property": nom(q)}}
+sel = lambda q: {**({"Aggregation": {"Expression": campo(q), "Function": 3}} if q[0] == "^" else campo(q)), "Name": ref(q)}
+ENCABEZADOS = {"orden_id": "Orden", "mes": "Mes", "cliente": "Cliente", "placa": "Placa", "modelo": "Modelo", "asesor": "Asesor", "estado": "Estado"}
 marco = lambda t: {"title": prop(show=lit("true" if t else "false"), text=txt(t), fontSize=lit("13D"), bold=lit("true"), fontColor=col("#121a42")), "background": prop(show=lit("true"), color=col("#FFFFFF"), transparency=lit("0D")), "border": prop(show=lit("true"), color=col("#E1E5F2"), radius=lit("12D"))}
 caja = lambda p, c: {**p, "z": 0, "config": json.dumps({"name": c.pop("id"), "layouts": [{"id": 0, "position": {**p, "z": 0}}], "singleVisual": c}), "filters": "[]"}
 pos = lambda x, y, w, h: {"x": x, "y": y, "width": w, "height": h}
 todos = lambda r: list(dict.fromkeys(q for l in r.values() for q in l))
 consulta = lambda r, o: {"Version": 2, "From": [{"Name": e, "Entity": e, "Type": 0} for e in dict.fromkeys(ent(q) for q in todos(r))], "Select": [sel(q) for q in todos(r)], **({"OrderBy": [{"Direction": o[1], "Expression": {k: v for k, v in sel(o[0]).items() if k != "Name"}}]} if o else {})}
-vis = lambda i, t, p, titulo, roles, orden=None, **ob: caja(pos(*p), {"id": i, "visualType": t, "projections": {k: [{"queryRef": ref(q), **({"active": True} if q[0] != "*" else {})} for q in l] for k, l in roles.items()}, "prototypeQuery": consulta(roles, orden), "drillFilterOtherVisuals": True, "objects": ob, "vcObjects": marco(titulo)})
+vis = lambda i, t, p, titulo, roles, orden=None, **ob: caja(pos(*p), {"id": i, "visualType": t, "projections": {k: [{"queryRef": ref(q), **({"active": True} if t != "tableEx" and q[0] not in "*^" else {})} for q in l] for k, l in roles.items()}, "prototypeQuery": consulta(roles, orden), **({"columnProperties": {ref(q): {"displayName": ENCABEZADOS[nom(q)]} for q in roles["Values"] if nom(q) in ENCABEZADOS}} if t == "tableEx" else {}), "drillFilterOtherVisuals": True, "objects": ob, "vcObjects": marco(titulo)})
 nota = lambda i, p, *l: caja(pos(*p), {"id": i, "visualType": "textbox", "drillFilterOtherVisuals": True, "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": [{"value": a, "textStyle": {"fontSize": b, "color": c, "fontWeight": d}}]} for a, b, c, d in l]}}]}, "vcObjects": {"background": prop(show=lit("false"))}})
 hoja = lambda i, n, v, f="[]": {"name": i, "displayName": n, "displayOption": 1, "width": 1280, "height": 720, "filters": f, "config": json.dumps({"objects": {"background": prop(color=col("#F3F5FE"), transparency=lit("0D"))}}), "visualContainers": v}
 azul = dict(dataPoint=prop(defaultColor=col("#2B54F0"), fill=col("#2B54F0")), labels=prop(show=lit("true"), fontSize=lit("11D")), valueAxis=prop(show=lit("false"), gridlineShow=lit("false"), showAxisTitle=lit("false")), categoryAxis=prop(showAxisTitle=lit("false"), fontSize=lit("11D")))
@@ -101,7 +103,7 @@ def pagina_detalle(clave, titulo, c):
     cols = [H + ".orden_id" if not serv else "hecho_servicios.orden_id", "dim_fecha.mes", "dim_vehiculo.cliente", "dim_vehiculo.placa", "dim_vehiculo.modelo", "dim_asesor.asesor"] + (["*Ingreso por servicio"] if serv else [H + ".estado", M, "*Horas de ciclo"])
     f = json.dumps([{"name": "F" + clave, "expression": {"Column": {"Expression": {"SourceRef": {"Entity": ent(c)}}, "Property": nom(c)}}, "type": "Categorical", "howCreated": 5}])
     tarjetas = [("Total", "*Ingreso por servicio")] if serv else [("Órdenes pagadas", P), ("Monto pagado", M), ("Ticket promedio", T)]
-    h = hoja("detalle_" + clave, titulo, [volver(q + "v"), nota(q + "t", (80, 14, 640, 60), (titulo, "24pt", "#121a42", "bold")), vis(q + "s", "card", (730, 10, 520, 66), "Elegido", {"Values": [c]}, **frase)] + [dato(q + str(x), (30 + 410 * x, 86, 396, 110), a, b) for x, (a, b) in enumerate(tarjetas)] + [vis(q + "x", "tableEx", (30, 206, 1220, 494), "Órdenes que forman el número", {"Values": cols}, (cols[0], 2))], f)
+    h = hoja("detalle_" + clave, titulo, [volver(q + "v"), nota(q + "t", (80, 14, 640, 60), (titulo, "24pt", "#121a42", "bold")), vis(q + "s", "card", (730, 10, 520, 66), "Elegido", {"Values": ["^" + c]}, **frase)] + [dato(q + str(x), (30 + 410 * x, 86, 396, 110), a, b) for x, (a, b) in enumerate(tarjetas)] + [vis(q + "x", "tableEx", (30, 206, 1220, 494), "Órdenes que forman el número", {"Values": cols}, (cols[0], 2), grid=prop(textSize=lit("11D")))], f)
     x = json.loads(h["config"]); x["visibility"] = 1; h["config"] = json.dumps(x); return h
 preguntas, detalles = [pagina_pregunta(*p) for p in PREGUNTAS], [pagina_detalle(*c) for c in CAMPOS]
 TEMA = {"name": "CY24SU10", "dataColors": ["#2B54F0", "#FF6A3D", "#12A37F", "#FFB81F", "#8D6BF0", "#F0526A", "#59617F", "#7FA0FF"], "foreground": "#141B3C", "background": "#FFFFFF", "tableAccent": "#2B54F0", "textClasses": {"label": {"fontFace": "Segoe UI", "fontSize": 10, "color": "#141B3C"}, "callout": {"fontFace": "Segoe UI Semibold", "fontSize": 26, "color": "#121A42"}, "title": {"fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#121A42"}}, "visualStyles": {"*": {"*": {}}}}
