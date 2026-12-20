@@ -1,9 +1,0 @@
-{
-  "location": "northcentralus",
-  "properties": {
-    "displayName": "Correo de Taller Andino",
-    "api": {
-      "id": "/subscriptions/@@SUSCRIPCION@@/providers/Microsoft.Web/locations/northcentralus/managedApis/outlook"
-    }
-  }
-}
