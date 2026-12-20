@@ -65,6 +65,8 @@ La app lee y escribe en Azure SQL. El informe de Power BI lee el warehouse `TALL
 
 ## Automatizaciones de correo
 
+Cada correo está explicado en la app, en Documentación, Correos automáticos.
+
 | Evento | Camino |
 |---|---|
 | Primera orden de un cliente: bienvenida | Notebook de Fabric |

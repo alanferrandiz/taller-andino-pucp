@@ -103,7 +103,7 @@ AUTOMATIZACIONES = [
          para="Gerencia", beneficio="La gerencia se entera del desvío sin abrir el tablero."),
     dict(evento=None, nombre="Carga al data warehouse", herramienta="Dataflow de Fabric", hecha="Power Query, sin código, más dos procedimientos SQL.",
          dispara="Se ejecuta el dataflow DF_TALLER y luego los procedimientos.", cuando="Hoy se ejecuta a mano. Se puede programar.",
-         reglas=["Copia ocho tablas de Azure SQL sin frenar la operación.", "Quita duplicados: si se carga dos veces, los totales no cambian.", "Arma las tablas de hechos y dimensiones que lee Power BI."],
+         reglas=["Copia ocho tablas de Azure SQL sin frenar la operación.", "Quita duplicados: si se cargan dos veces los mismos datos, los totales no cambian.", "Arma las tablas de hechos y dimensiones que lee Power BI."],
          para="Power BI", beneficio="El informe muestra los mismos totales que la operación."),
 ]
 

@@ -163,7 +163,7 @@ def pagina_pregunta(n, pregunta, c, m, fmt, frase_, vinculo, decision, limite):
     corte = ("Asesor", "dim_asesor.asesor") if tiempo or c == H + ".medio_pago" else ("Mes", "dim_fecha.mes")
     tarjeta = lambda i, p, t, med, ob: vis(q + i, "card", p, t, {"Values": [med]}, **ob)
     return hoja(f"pregunta{n}", f"Pregunta {n}", [titulo_pregunta(q + "t", n, pregunta, corte[0] == "Asesor"), graf, filtro(q + "f", (930, 126, 320, 76), *corte),
-        tarjeta("w", (930, 212, 320, 78), "Destaca", f"*Ganador {n}", grande(18, "#FF6A3D")), tarjeta("v", (930, 298, 320, 78), TITULOS.get(m, nom(m)), f"*Valor {n}", grande(24, "#FF6A3D")),
+        tarjeta("w", (930, 212, 320, 78), "Destaca", f"*Ganador {n}", grande(13 if n == 3 else 18, "#FF6A3D")), tarjeta("v", (930, 298, 320, 78), TITULOS.get(m, nom(m)), f"*Valor {n}", grande(24, "#FF6A3D")),
         nota(q + "l", (930, 382, 320, 160), ("Decisión sugerida", "11pt", "#121a42", "bold"), (decision, "10pt", "#59617f", "normal"), ("Límite del análisis", "11pt", "#121a42", "bold"), (limite, "10pt", "#59617f", "normal")),
         boton_detalle(q + "b", destino), oscura(tarjeta("r", (30, 602, 1220, 92), "Respuesta", f"*Respuesta {n}", grande(18, "#FFFFFF")))])
 # Una página de detalle por campo. Se llega con clic derecho desde cualquier gráfico que use ese campo.

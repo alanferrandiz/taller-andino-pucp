@@ -128,3 +128,12 @@ def test_todas_las_pantallas_abren_para_el_administrador(monkeypatch):
     for u in ("/", "/proceso", "/clientes", "/ordenes", "/ordenes/nueva", "/ordenes/1", "/automatizaciones", "/datos", "/dashboard", "/indicador", "/graficos", "/preguntas",
               "/reportes/ordenes", "/caso", "/arquitectura", "/modelo", "/hallazgos", "/powerbi", "/mi-usuario", "/maestras/servicios", "/maestras/asesores", "/maestras/clientes",
               "/maestras/vehiculos", "/maestras/usuarios"): assert c.get_(u).status_code == 200, u
+
+
+def test_documentacion_abre_y_pide_clave(monkeypatch):
+    c = entrar(monkeypatch, "doc@example.org")
+    for u in ("fabric", "correos", "sql"):
+        r = c.get_(f"/documentacion/{u}"); t = r.get_data(as_text=True)
+        assert r.status_code == 200 and "<h1>" in t
+        for img in set(re.findall(r'src="(/static/fabric/[^"]+)"', t)): assert c.get_(img).status_code == 200, img
+        assert app.test_client().get(f"/documentacion/{u}").location == "/entrar"

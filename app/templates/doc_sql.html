@@ -1,0 +1,132 @@
+{% extends 'base.html' %}{% block t %}Scripts SQL para crear y llenar la base{% endblock %}{% block c %}{% raw %}<div class="doc"><h1>Scripts SQL para crear y llenar la base</h1><p class="sub">El esquema, las tablas, los datos, los permisos y las consultas para validar.</p><div class="tabs"><a href="#archivos">Los scripts y su orden</a><a href="#esquema">Crear el esquema</a><a href="#tablas">Crear las tablas</a><a href="#datos">Insertar los datos</a><a href="#permisos">Dar permisos a la aplicación</a><a href="#validar">Validar los datos</a><a href="#warehouse-sql">Los scripts del warehouse</a></div><section class="panel" id="archivos"><h2>Los scripts y su orden</h2><p>Los scripts están en la carpeta <a href="https://github.com/alanferrandiz/taller-andino-pucp/tree/main/app/sql">app/sql</a>. Para crear todo desde cero bastan tres: 00, 05 y 03.</p><div class="t"><table class="pt"><thead><tr><th>Orden</th><th>Archivo</th><th>Qué hace</th><th>Cuándo usarlo</th></tr></thead><tbody><tr><td>1</td><td><a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/sql/00_taller_completo.sql">00_taller_completo.sql</a></td><td>Crea el esquema, nueve tablas y los datos</td><td>Instalación desde cero</td></tr><tr><td>2</td><td><a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/sql/05_usuarios_azure.sql">05_usuarios_azure.sql</a></td><td>Crea <code>taller.usuarios</code></td><td>Siempre, después del 00</td></tr><tr><td>3</td><td><a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/sql/03_usuario_de_la_app.sql">03_usuario_de_la_app.sql</a></td><td>Crea el usuario <code>taller_app</code> y sus permisos</td><td>Siempre, después del 05</td></tr><tr><td>Opcional</td><td><a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/sql/01_tablas_azure_sql.sql">01_tablas_azure_sql.sql</a></td><td>Crea solo las tablas, sin esquema ni datos</td><td>Para empezar con una base vacía</td></tr><tr><td>Opcional</td><td><a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/sql/04_usuarios.sql">04_usuarios.sql</a></td><td>Crea <code>usuarios</code> sin esquema</td><td>Junto con el 01</td></tr><tr><td>Opcional</td><td><a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/sql/02_kpi_ticket_promedio.sql">02_kpi_ticket_promedio.sql</a></td><td>Calcula el ticket promedio por mes</td><td>Para validar el indicador</td></tr><tr><td>En Fabric</td><td><a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/fabric/estrella_TALLER_WH.sql">estrella_TALLER_WH.sql</a></td><td>Crea los dos procedimientos del warehouse</td><td>En <code>TALLER_WH</code>, no en Azure SQL</td></tr></tbody></table></div><h3>Cómo ejecutarlos</h3><ol><li>Abra su base en el portal de Azure y entre a <b>Query editor</b>. También sirve SQL Server Management Studio.</li><li>Pegue el contenido de <code>00_taller_completo.sql</code> y ejecútelo una sola vez.</li><li>Ejecute <code>05_usuarios_azure.sql</code>.</li><li>En <code>03_usuario_de_la_app.sql</code>, cambie <code>CAMBIAR_ESTA_CLAVE</code> por una contraseña propia. Ejecútelo, pero no guarde el archivo con esa contraseña.</li><li>Use ese usuario en la cadena de conexión de la aplicación.</li></ol></section><section class="panel" id="esquema"><h2>Crear el esquema</h2><p>Un esquema agrupa las tablas de un proyecto. Así, Taller Andino comparte la base con otros grupos sin tocar sus tablas.</p><pre><code>SET NOCOUNT ON;
+SET XACT_ABORT ON;
+IF SCHEMA_ID(&#x27;taller&#x27;) IS NOT NULL THROW 50000, &#x27;El esquema taller ya existe. No se hizo ningún cambio.&#x27;, 1;
+BEGIN TRANSACTION;
+EXEC(&#x27;CREATE SCHEMA taller&#x27;);</code></pre><div class="t"><table class="pt"><thead><tr><th>Línea</th><th>Para qué sirve</th></tr></thead><tbody><tr><td><code>SET NOCOUNT ON</code></td><td>No muestra un mensaje por cada inserción</td></tr><tr><td><code>SET XACT_ABORT ON</code></td><td>Si algo falla, deshace todo</td></tr><tr><td><code>IF SCHEMA_ID … THROW</code></td><td>Si el esquema ya existe, se detiene. Nunca pisa datos</td></tr><tr><td><code>BEGIN TRANSACTION</code></td><td>Todo se guarda junto, al llegar a <code>COMMIT</code></td></tr><tr><td><code>EXEC('CREATE SCHEMA …')</code></td><td><code>CREATE SCHEMA</code> debe ir solo en su lote; <code>EXEC</code> lo permite</td></tr></tbody></table></div></section><section class="panel" id="tablas"><h2>Crear las tablas</h2><p>Son nueve. Primero van las maestras, porque las transacciones apuntan a ellas.</p><div class="t"><table class="pt"><thead><tr><th>Tabla</th><th>Tipo</th><th>Una fila por</th><th>Regla propia</th></tr></thead><tbody><tr><td><code>clientes</code></td><td>Maestra</td><td>Cliente</td><td><code>documento</code> no se repite</td></tr><tr><td><code>vehiculos</code></td><td>Maestra</td><td>Auto</td><td><code>placa</code> no se repite y el año va de 1980 a 2100</td></tr><tr><td><code>asesores</code></td><td>Maestra</td><td>Asesor</td><td>Ninguna adicional</td></tr><tr><td><code>servicios</code></td><td>Maestra</td><td>Servicio del catálogo</td><td>El precio es mayor que cero</td></tr><tr><td><code>ordenes</code></td><td>Transacción</td><td>Orden</td><td>Solo acepta seis estados</td></tr><tr><td><code>orden_detalle</code></td><td>Transacción</td><td>Servicio de una orden</td><td>Un servicio no se repite en la misma orden</td></tr><tr><td><code>pagos</code></td><td>Transacción</td><td>Pago</td><td>Una orden tiene un solo pago</td></tr><tr><td><code>orden_eventos</code></td><td>Transacción</td><td>Cambio de estado</td><td>Guarda quién y cuándo</td></tr><tr><td><code>notificaciones</code></td><td>Transacción</td><td>Correo</td><td>Solo acepta dos canales y cuatro estados</td></tr></tbody></table></div><p>Todas usan <code>id INT IDENTITY(1,1) PRIMARY KEY</code>: SQL Server asigna el número. Las columnas con <code>REFERENCES</code> son claves foráneas.</p><h3>Tablas maestras</h3><h3><code>taller.clientes</code></h3><pre><code>CREATE TABLE taller.clientes (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    documento VARCHAR(15) NOT NULL UNIQUE,
+    nombre NVARCHAR(120) NOT NULL,
+    correo VARCHAR(120) NOT NULL,
+    telefono VARCHAR(20) NULL,
+    creado DATETIME2(0) NOT NULL
+);</code></pre><h3><code>taller.vehiculos</code></h3><pre><code>CREATE TABLE taller.vehiculos (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    cliente_id INT NOT NULL REFERENCES taller.clientes(id),
+    placa VARCHAR(10) NOT NULL UNIQUE,
+    marca NVARCHAR(40) NOT NULL,
+    modelo NVARCHAR(40) NOT NULL,
+    anio INT NOT NULL CHECK (anio BETWEEN 1980 AND 2100)
+);</code></pre><h3><code>taller.asesores</code></h3><pre><code>CREATE TABLE taller.asesores (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    nombre NVARCHAR(120) NOT NULL
+);</code></pre><h3><code>taller.servicios</code></h3><pre><code>CREATE TABLE taller.servicios (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    nombre NVARCHAR(80) NOT NULL,
+    precio DECIMAL(10,2) NOT NULL CHECK (precio &gt; 0),
+    es_adicional INT NOT NULL DEFAULT 0   -- 1 = venta cruzada
+);</code></pre><h3>Tablas de transacciones</h3><h3><code>taller.ordenes</code></h3><pre><code>CREATE TABLE taller.ordenes (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    vehiculo_id INT NOT NULL REFERENCES taller.vehiculos(id),
+    asesor_id INT NOT NULL REFERENCES taller.asesores(id),
+    estado VARCHAR(12) NOT NULL CHECK (estado IN (&#x27;COTIZADA&#x27;,&#x27;EN_TALLER&#x27;,&#x27;LISTA&#x27;,&#x27;PAGADA&#x27;,&#x27;ENTREGADA&#x27;,&#x27;RECHAZADA&#x27;)),
+    notas NVARCHAR(400) NULL,
+    ingreso DATETIME2(0) NOT NULL,
+    entrega DATETIME2(0) NULL
+);</code></pre><h3><code>taller.orden_detalle</code></h3><pre><code>CREATE TABLE taller.orden_detalle (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    orden_id INT NOT NULL REFERENCES taller.ordenes(id),
+    servicio_id INT NOT NULL REFERENCES taller.servicios(id),
+    precio DECIMAL(10,2) NOT NULL,
+    CONSTRAINT uq_detalle UNIQUE (orden_id, servicio_id)
+);</code></pre><h3><code>taller.pagos</code></h3><pre><code>CREATE TABLE taller.pagos (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    orden_id INT NOT NULL UNIQUE REFERENCES taller.ordenes(id),
+    monto DECIMAL(10,2) NOT NULL,
+    medio NVARCHAR(20) NOT NULL,
+    fecha DATETIME2(0) NOT NULL
+);</code></pre><h3><code>taller.orden_eventos</code></h3><pre><code>CREATE TABLE taller.orden_eventos (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    orden_id INT NOT NULL REFERENCES taller.ordenes(id),
+    estado VARCHAR(12) NOT NULL,
+    quien NVARCHAR(120) NOT NULL,
+    fecha DATETIME2(0) NOT NULL
+);</code></pre><h3><code>taller.notificaciones</code></h3><pre><code>CREATE TABLE taller.notificaciones (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    orden_id INT NOT NULL REFERENCES taller.ordenes(id),
+    para VARCHAR(120) NOT NULL,
+    asunto NVARCHAR(120) NOT NULL,
+    mensaje NVARCHAR(600) NOT NULL,
+    evento VARCHAR(12) NOT NULL,              -- paso del proceso que la disparó
+    canal VARCHAR(10) NOT NULL CHECK (canal IN (&#x27;PYTHON&#x27;,&#x27;LOGIC_APP&#x27;)),
+    estado VARCHAR(10) NOT NULL CHECK (estado IN (&#x27;PENDIENTE&#x27;,&#x27;ENVIADO&#x27;,&#x27;SIMULADO&#x27;,&#x27;ERROR&#x27;)),
+    detalle NVARCHAR(200) NULL,
+    fecha DATETIME2(0) NOT NULL
+);</code></pre><h3><code>taller.usuarios</code></h3><p>Está en otro archivo porque se agregó con el ingreso de Microsoft. No guarda contraseñas.</p><pre><code>-- Usuarios de la app. No hay contraseñas: clave guarda la identidad de Microsoft.
+CREATE TABLE taller.usuarios (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    correo VARCHAR(120) NOT NULL UNIQUE,
+    clave VARCHAR(300) NOT NULL,
+    rol VARCHAR(10) NOT NULL CHECK (rol IN (&#x27;ADMIN&#x27;,&#x27;ASESOR&#x27;)),
+    nombre NVARCHAR(120) NOT NULL,
+    asesor_id INT NULL REFERENCES taller.asesores(id),
+    creado DATETIME2(0) NOT NULL
+);</code></pre></section><section class="panel" id="datos"><h2>Insertar los datos</h2><p>El mismo script <code>00_taller_completo.sql</code> inserta 3,708 filas. Todas son ficticias: los correos terminan en example.com, así que nunca se envían.</p><div class="t"><table class="pt"><thead><tr><th>Orden</th><th>Tabla</th><th>Filas</th><th>Instrucciones INSERT</th></tr></thead><tbody><tr><td>1</td><td><code>clientes</code></td><td>130</td><td>1</td></tr><tr><td>2</td><td><code>vehiculos</code></td><td>130</td><td>1</td></tr><tr><td>3</td><td><code>asesores</code></td><td>3</td><td>1</td></tr><tr><td>4</td><td><code>servicios</code></td><td>10</td><td>1</td></tr><tr><td>5</td><td><code>ordenes</code></td><td>318</td><td>1</td></tr><tr><td>6</td><td><code>orden_detalle</code></td><td>526</td><td>2</td></tr><tr><td>7</td><td><code>pagos</code></td><td>273</td><td>1</td></tr><tr><td>8</td><td><code>orden_eventos</code></td><td>1,453</td><td>3</td></tr><tr><td>9</td><td><code>notificaciones</code></td><td>865</td><td>2</td></tr></tbody></table></div><p>Las tablas grandes usan varios <code>INSERT</code> porque SQL Server acepta hasta 1,000 filas en cada uno. El script usa bloques de 500.</p><h3>Cómo es cada carga</h3><ol><li><code>SET IDENTITY_INSERT … ON</code> permite escribir el <code>id</code> a mano. Así las relaciones quedan intactas.</li><li><code>INSERT INTO … VALUES</code> agrega las filas.</li><li><code>SET IDENTITY_INSERT … OFF</code> devuelve la numeración automática. Solo una tabla puede tenerlo activo.</li></ol><p>Ejemplo con los servicios:</p><pre><code>SET IDENTITY_INSERT taller.servicios ON;
+INSERT INTO taller.servicios (id, nombre, precio, es_adicional) VALUES
+(1, N&#x27;Mantenimiento 5 000 km&#x27;, 280, 0),
+(2, N&#x27;Mantenimiento 10 000 km&#x27;, 420, 0),
+(3, N&#x27;Mantenimiento 20 000 km&#x27;, 690, 0);
+-- sigue hasta completar las filas
+SET IDENTITY_INSERT taller.servicios OFF;</code></pre><p>Ejemplo con las órdenes:</p><pre><code>SET IDENTITY_INSERT taller.ordenes ON;
+INSERT INTO taller.ordenes (id, vehiculo_id, asesor_id, estado, notas, ingreso, entrega) VALUES
+(1, 92, 3, N&#x27;ENTREGADA&#x27;, NULL, N&#x27;2026-07-01 08:48:00&#x27;, N&#x27;2026-07-02 10:41:34&#x27;),
+(2, 106, 3, N&#x27;ENTREGADA&#x27;, NULL, N&#x27;2026-07-02 08:00:00&#x27;, N&#x27;2026-07-02 13:03:28&#x27;),
+(3, 90, 1, N&#x27;ENTREGADA&#x27;, NULL, N&#x27;2026-07-02 12:36:00&#x27;, N&#x27;2026-07-03 15:38:41&#x27;);
+-- sigue hasta completar las filas
+SET IDENTITY_INSERT taller.ordenes OFF;</code></pre><p>Ejemplo con los pagos:</p><pre><code>SET IDENTITY_INSERT taller.pagos ON;
+INSERT INTO taller.pagos (id, orden_id, monto, medio, fecha) VALUES
+(1, 1, 280, N&#x27;Transferencia&#x27;, N&#x27;2026-07-02 10:26:34&#x27;),
+(2, 2, 480, N&#x27;Tarjeta&#x27;, N&#x27;2026-07-02 12:51:28&#x27;),
+(3, 3, 620, N&#x27;Transferencia&#x27;, N&#x27;2026-07-03 15:26:41&#x27;);
+-- sigue hasta completar las filas
+SET IDENTITY_INSERT taller.pagos OFF;</code></pre><h3>El cierre</h3><pre><code>COMMIT;
+SELECT &#x27;ordenes&#x27; AS tabla, COUNT(*) AS filas FROM taller.ordenes UNION ALL SELECT &#x27;pagos&#x27;, COUNT(*) FROM taller.pagos;</code></pre><p><code>COMMIT</code> guarda todo. Después se cuentan las órdenes y los pagos, para confirmar.</p><h3>Insertar una orden a mano</h3><p>La aplicación hace esto por usted. Sirve para entender el orden de las inserciones:</p><pre><code>BEGIN TRANSACTION;
+DECLARE @cliente INT, @auto INT, @orden INT;
+
+INSERT INTO taller.clientes (documento, nombre, correo, telefono, creado)
+VALUES (&#x27;70000001&#x27;, N&#x27;Cliente de prueba&#x27;, &#x27;prueba@example.com&#x27;, &#x27;999000111&#x27;, SYSDATETIME());
+SET @cliente = SCOPE_IDENTITY();
+
+INSERT INTO taller.vehiculos (cliente_id, placa, marca, modelo, anio)
+VALUES (@cliente, &#x27;TST-001&#x27;, N&#x27;Toyota&#x27;, N&#x27;Yaris&#x27;, 2022);
+SET @auto = SCOPE_IDENTITY();
+
+INSERT INTO taller.ordenes (vehiculo_id, asesor_id, estado, ingreso)
+VALUES (@auto, 1, &#x27;COTIZADA&#x27;, SYSDATETIME());
+SET @orden = SCOPE_IDENTITY();
+
+INSERT INTO taller.orden_detalle (orden_id, servicio_id, precio)
+SELECT @orden, id, precio FROM taller.servicios WHERE id IN (1, 7);
+
+INSERT INTO taller.orden_eventos (orden_id, estado, quien, fecha)
+VALUES (@orden, &#x27;COTIZADA&#x27;, N&#x27;Prueba&#x27;, SYSDATETIME());
+
+ROLLBACK;   -- deshace la prueba; use COMMIT para guardarla</code></pre></section><section class="panel" id="permisos"><h2>Dar permisos a la aplicación</h2><p>La aplicación no usa la cuenta de administrador. Tiene un usuario que solo puede leer y escribir en el esquema <code>taller</code>. No puede crear ni borrar tablas, ni ver los datos de otros grupos.</p><pre><code>-- Usuario propio para la app. Solo ve y modifica el esquema taller, no los datos de los grupos.
+-- Cambie la contraseña antes de ejecutar y no guarde este archivo con la contraseña real.
+CREATE USER taller_app WITH PASSWORD = &#x27;CAMBIAR_ESTA_CLAVE&#x27;;
+GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::taller TO taller_app;</code></pre></section><section class="panel" id="validar"><h2>Validar los datos</h2><p>Cuántas filas tiene cada tabla:</p><pre><code>SELECT t.name AS tabla, SUM(p.rows) AS filas
+FROM sys.tables t JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
+WHERE SCHEMA_NAME(t.schema_id) = &#x27;taller&#x27;
+GROUP BY t.name ORDER BY t.name;</code></pre><p>Órdenes pagadas cuyo pago no coincide con sus servicios. Debe salir vacío:</p><pre><code>SELECT p.orden_id, p.monto, SUM(d.precio) AS servicios
+FROM taller.pagos p JOIN taller.orden_detalle d ON d.orden_id = p.orden_id
+GROUP BY p.orden_id, p.monto
+HAVING p.monto &lt;&gt; SUM(d.precio);</code></pre><p>El ticket promedio por mes, del archivo 02:</p><pre><code>-- KPI: ticket promedio mensual = monto pagado / órdenes pagadas (T-SQL)
+SELECT FORMAT(p.fecha, &#x27;yyyy-MM&#x27;)            AS mes,
+       COUNT(*)                              AS ordenes_pagadas,
+       SUM(p.monto)                          AS monto_pagado,
+       CAST(AVG(p.monto) AS DECIMAL(10,2))   AS ticket_promedio
+FROM taller.pagos p
+GROUP BY FORMAT(p.fecha, &#x27;yyyy-MM&#x27;)
+ORDER BY mes;
+
+-- Medida DAX equivalente en Power BI:
+-- Ticket promedio = DIVIDE(SUM(pagos[monto]), COUNTROWS(pagos))</code></pre></section><section class="panel" id="warehouse-sql"><h2>Los scripts del warehouse</h2><p>En Fabric hay otros dos: los procedimientos que arman la estrella. Su código está explicado en <a href="/documentacion/fabric#procedimientos">Fabric</a>.</p></section></div>{% endraw %}{% endblock %}

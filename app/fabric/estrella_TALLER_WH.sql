@@ -1,6 +1,7 @@
--- Modelo estrella de TALLER_WH. El pipeline ejecuta los dos procedimientos después del dataflow DF_TALLER.
+-- Modelo estrella de TALLER_WH. Los dos procedimientos se ejecutan a mano, en este orden, después del dataflow DF_TALLER.
 -- Ya están creados en el warehouse; este archivo es para el repositorio.
 -- DISTINCT evita duplicados si el dataflow (modo Append) corre dos veces con los mismos datos.
+-- Si una orden cambió entre dos cargas quedan dos versiones: antes de automatizar, use el modo Replace.
 
 CREATE PROCEDURE dbo.sp_cargar_dimensiones AS BEGIN 
   DROP TABLE IF EXISTS dbo.dim_asesor; 

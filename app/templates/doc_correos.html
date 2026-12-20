@@ -1,0 +1,222 @@
+{% extends 'base.html' %}{% block t %}Correos automáticos, uno por uno{% endblock %}{% block c %}{% raw %}<div class="doc"><h1>Correos automáticos, uno por uno</h1><p class="sub">Qué dispara cada notificación, qué datos usa, por dónde sale y cómo probarla. Incluye Logic Apps y el notebook de Python.</p><div class="tabs"><a href="#vista">Cómo funcionan los correos</a><a href="#correo-1">1. Bienvenida</a><a href="#correo-2">2. Cotización</a><a href="#correo-3">3. Auto listo</a><a href="#correo-4">4. Comprobante</a><a href="#correo-5">5. Reporte del indicador</a><a href="#logic-apps">El flujo de Logic Apps, por dentro</a><a href="#notebook">El notebook de Python, por dentro</a><a href="#conectar">Cómo se conecta con el proceso</a></div><section class="panel" id="vista"><h2>Cómo funcionan los correos</h2><p>Cinco notificaciones salen solas: cuatro para el cliente y una para la gerencia. Cada una nace en un paso del proceso. Nadie tiene que escribirlas.</p><div class="t"><table class="pt"><thead><tr><th>N.º</th><th>Correo</th><th>Evento</th><th>Herramienta</th><th>Sale</th></tr></thead><tbody><tr><td>1</td><td><a href="#correo-1">Bienvenida</a></td><td><code>REGISTRO</code></td><td>Notebook de Fabric</td><td>Al ejecutar el notebook</td></tr><tr><td>2</td><td><a href="#correo-2">Cotización</a></td><td><code>COTIZADA</code></td><td>Azure Logic Apps</td><td>Al momento</td></tr><tr><td>3</td><td><a href="#correo-3">Auto listo</a></td><td><code>LISTA</code></td><td>Azure Logic Apps</td><td>Al momento</td></tr><tr><td>4</td><td><a href="#correo-4">Comprobante</a></td><td><code>PAGADA</code></td><td>Notebook de Fabric</td><td>Al ejecutar el notebook</td></tr><tr><td>5</td><td><a href="#correo-5">Reporte del indicador</a></td><td><code>GERENCIA</code></td><td>Notebook de Fabric</td><td>Al ejecutar el notebook</td></tr></tbody></table></div><h3>Por qué hay dos herramientas</h3><ul><li><b>Logic Apps</b> envía lo urgente. El cliente espera la cotización o quiere recoger su auto.</li><li><b>El notebook</b> envía lo que puede esperar, y además calcula el reporte con los datos del warehouse.</li><li>El notebook también entrega por Logic Apps, porque ahí está conectada la cuenta de correo.</li></ul><h3>Los estados de un correo</h3><div class="t"><table class="pt"><thead><tr><th>Estado</th><th>Qué significa</th><th>Qué hacer</th></tr></thead><tbody><tr><td><code>PENDIENTE</code></td><td>Espera la próxima ejecución del notebook</td><td>Ejecutar el notebook</td></tr><tr><td><code>ENVIADO</code></td><td>El flujo aceptó el correo</td><td>Nada. El flujo confirma que lo recibió, no que el cliente lo leyó</td></tr><tr><td><code>SIMULADO</code></td><td>La dirección termina en example.com, o falta configurar</td><td>Normal en los datos de muestra</td></tr><tr><td><code>ERROR</code></td><td>El flujo no respondió o rechazó los datos</td><td>Reenviar desde <b>Automatizaciones</b></td></tr></tbody></table></div><p>Una falla de correo nunca detiene una orden: el estado cambia, pero el proceso sigue.</p></section><section class="panel" id="correo-1"><h2>1. Bienvenida</h2><p>El cliente sabe quién lo atiende y qué esperar.</p><div class="t"><table class="pt"><thead><tr><th>Dato</th><th>Detalle</th></tr></thead><tbody><tr><td>Evento</td><td><code>REGISTRO</code></td></tr><tr><td>Qué lo dispara</td><td>El asesor registra la primera orden de un cliente.</td></tr><tr><td>Pantalla</td><td>Nueva orden</td></tr><tr><td>Función de la app</td><td><code>crear()</code> llama a <code>avisar(oid, "REGISTRO")</code> si es la primera orden del cliente</td></tr><tr><td>Herramienta</td><td>Notebook de Fabric</td></tr><tr><td>Cuándo sale</td><td>En la próxima ejecución del notebook. No es urgente.</td></tr><tr><td>Destinatario</td><td>Cliente</td></tr><tr><td>Datos que usa</td><td>Cliente, asesor, auto y placa</td></tr><tr><td>Asunto</td><td>Le damos la bienvenida a Taller Andino</td></tr></tbody></table></div><h3>Paso a paso</h3><ol><li>La app guarda el aviso en <code>taller.notificaciones</code> con canal <code>PYTHON</code> y estado <code>PENDIENTE</code>.</li><li>El aviso se guarda en la misma transacción que la orden: se guardan los dos o ninguno.</li><li>Al ejecutarse, el notebook busca los avisos pendientes.</li><li>Lee en Azure SQL la orden, el cliente, el auto, los servicios y el pago.</li><li>Arma el correo con la plantilla y lo entrega al flujo de Logic Apps.</li><li>Cambia el estado a <code>ENVIADO</code>, <code>SIMULADO</code> o <code>ERROR</code>.</li></ol><h3>Reglas del negocio</h3><ul><li>Solo se envía una vez: en la primera orden del cliente.</li><li>Toma el nombre, el auto y el asesor de la orden.</li><li>Explica qué sigue: cotización, aprobación y entrega.</li></ul><figure><a href="/static/fabric/correo-bienvenida.png"><img src="/static/fabric/correo-bienvenida.png" alt="Correo de ejemplo: Bienvenida" loading="lazy" style="max-width:620px"></a><figcaption>Así lo recibe el destinatario.</figcaption></figure><h3>Cómo probarlo</h3><p>Registre una orden con un documento nuevo y un correo suyo. El aviso aparece en <b>Automatizaciones</b> como pendiente. Ejecute el notebook para enviarlo.</p><details class="cod"><summary>Ver la plantilla en <code>plantillas.py</code></summary><pre><code>def bienvenida(o):
+    t = &quot;Le damos la bienvenida a Taller Andino&quot;
+    m = f&quot;Hola {o[&#x27;cliente&#x27;]}. {o[&#x27;asesor&#x27;]} hizo su registro como cliente, con su auto {o[&#x27;placa&#x27;]}. Le avisaremos por correo cada avance.&quot;
+    return t, m, _marco(t, _p(f&quot;Hola {_e(_nombre(o))}: {_e(o[&#x27;asesor&#x27;])} completó su registro como cliente del taller.&quot;)
+        + _filas([(&quot;Su asesor&quot;, o[&quot;asesor&quot;]), (&quot;Su auto&quot;, f&quot;{o[&#x27;marca&#x27;]} {o[&#x27;modelo&#x27;]} {o[&#x27;anio&#x27;]}&quot;), (&quot;Placa&quot;, o[&quot;placa&quot;])])
+        + _p(&quot;&lt;b&gt;Qué sigue&lt;/b&gt;&lt;br&gt;1. Recibirá la cotización en otro correo.&lt;br&gt;2. Le avisaremos cuando su auto esté listo.&lt;br&gt;3. Al pagar, recibirá el comprobante.&quot;), m)</code></pre></details></section><section class="panel" id="correo-2"><h2>2. Cotización</h2><p>Nadie repara un auto sin un precio aceptado.</p><div class="t"><table class="pt"><thead><tr><th>Dato</th><th>Detalle</th></tr></thead><tbody><tr><td>Evento</td><td><code>COTIZADA</code></td></tr><tr><td>Qué lo dispara</td><td>El asesor registra el requerimiento, o agrega o quita un servicio.</td></tr><tr><td>Pantalla</td><td>Nueva orden, y Detalle de la orden al cambiar un servicio</td></tr><tr><td>Función de la app</td><td><code>llegar_a()</code> al crear; <code>agregar_linea()</code> y <code>quitar_linea()</code> al corregir</td></tr><tr><td>Herramienta</td><td>Azure Logic Apps</td></tr><tr><td>Cuándo sale</td><td>Al momento. El cliente debe decidir.</td></tr><tr><td>Destinatario</td><td>Cliente</td></tr><tr><td>Datos que usa</td><td>Cliente, auto, servicios con su precio, total y notas</td></tr><tr><td>Asunto</td><td>Cotización de su, seguido de la marca y el modelo</td></tr></tbody></table></div><h3>Paso a paso</h3><ol><li>La app guarda el aviso en <code>taller.notificaciones</code> con canal <code>LOGIC_APP</code>.</li><li>Confirma la transacción. La orden ya está segura.</li><li>Arma el correo con la plantilla.</li><li>Envía los datos en JSON a la URL del flujo, con un POST.</li><li>El flujo los recibe y envía el correo con Outlook.</li><li>La app anota el resultado: <code>ENVIADO</code>, <code>SIMULADO</code> o <code>ERROR</code>.</li></ol><h3>Reglas del negocio</h3><ul><li>Lista cada servicio con su precio y suma el total.</li><li>Si cambia un servicio, se envía la cotización corregida.</li><li>La orden queda en espera: no pasa al taller hasta que el asesor registre la aprobación.</li></ul><figure><a href="/static/fabric/correo-cotizacion.png"><img src="/static/fabric/correo-cotizacion.png" alt="Correo de ejemplo: Cotización" loading="lazy" style="max-width:620px"></a><figcaption>Así lo recibe el destinatario.</figcaption></figure><h3>Cómo probarlo</h3><p>Registre una orden con su correo. Debe llegar al momento. Luego agregue un servicio: llegará la cotización corregida.</p><details class="cod"><summary>Ver la plantilla en <code>plantillas.py</code></summary><pre><code>def cotizacion(o):
+    t = f&quot;Cotización de su {o[&#x27;marca&#x27;]} {o[&#x27;modelo&#x27;]}&quot;
+    m = f&quot;Hola {o[&#x27;cliente&#x27;]}. La orden {o[&#x27;orden&#x27;]} para su auto {o[&#x27;placa&#x27;]} suma {_s(o[&#x27;total&#x27;])}. Confirme con {o[&#x27;asesor&#x27;]} si desea continuar.&quot;
+    return t, m, _marco(t, _p(f&quot;Hola {_e(_nombre(o))}: esta es la cotización de la orden {o[&#x27;orden&#x27;]}, para el auto de placa {_placa(o)}.&quot;)
+        + _servicios(o, &quot;Total&quot;) + (_filas([(&quot;Notas&quot;, o[&quot;notas&quot;])]) if o.get(&quot;notas&quot;) else &quot;&quot;)
+        + _aviso(f&quot;&lt;b&gt;Su decisión:&lt;/b&gt; dígale a {_e(o[&#x27;asesor&#x27;])}, en el taller, si aprueba o rechaza la cotización. Empezamos a trabajar cuando usted apruebe.&quot;), m)</code></pre></details></section><section class="panel" id="correo-3"><h2>3. Auto listo</h2><p>El auto se recoge antes y bajan las horas de ciclo.</p><div class="t"><table class="pt"><thead><tr><th>Dato</th><th>Detalle</th></tr></thead><tbody><tr><td>Evento</td><td><code>LISTA</code></td></tr><tr><td>Qué lo dispara</td><td>El taller marca la reparación como terminada.</td></tr><tr><td>Pantalla</td><td>Detalle de la orden, botón <b>Trabajos terminados</b></td></tr><tr><td>Función de la app</td><td><code>avanzar()</code> llama a <code>llegar_a(i, "LISTA")</code></td></tr><tr><td>Herramienta</td><td>Azure Logic Apps</td></tr><tr><td>Cuándo sale</td><td>Al momento. Cada hora de espera ocupa espacio.</td></tr><tr><td>Destinatario</td><td>Cliente</td></tr><tr><td>Datos que usa</td><td>Cliente, auto, servicios y total por pagar</td></tr><tr><td>Asunto</td><td>Su auto está listo</td></tr></tbody></table></div><h3>Paso a paso</h3><ol><li>La app guarda el aviso en <code>taller.notificaciones</code> con canal <code>LOGIC_APP</code>.</li><li>Confirma la transacción. La orden ya está segura.</li><li>Arma el correo con la plantilla.</li><li>Envía los datos en JSON a la URL del flujo, con un POST.</li><li>El flujo los recibe y envía el correo con Outlook.</li><li>La app anota el resultado: <code>ENVIADO</code>, <code>SIMULADO</code> o <code>ERROR</code>.</li></ol><h3>Reglas del negocio</h3><ul><li>Solo sale si la cotización fue aprobada.</li><li>Indica cuánto falta pagar y cómo recoger el auto.</li><li>No permite la entrega: antes debe registrarse el pago.</li></ul><figure><a href="/static/fabric/correo-auto-listo.png"><img src="/static/fabric/correo-auto-listo.png" alt="Correo de ejemplo: Auto listo" loading="lazy" style="max-width:620px"></a><figcaption>Así lo recibe el destinatario.</figcaption></figure><h3>Cómo probarlo</h3><p>Apruebe una orden y pulse <b>Trabajos terminados</b>.</p><details class="cod"><summary>Ver la plantilla en <code>plantillas.py</code></summary><pre><code>def auto_listo(o):
+    t = &quot;Su auto está listo&quot;
+    m = f&quot;Hola {o[&#x27;cliente&#x27;]}. Terminamos los trabajos de su auto {o[&#x27;placa&#x27;]}. El total por pagar es {_s(o[&#x27;total&#x27;])}.&quot;
+    return t, m, _marco(t, _p(f&quot;Hola {_e(_nombre(o))}: terminamos los trabajos de su {_e(o[&#x27;marca&#x27;])} {_e(o[&#x27;modelo&#x27;])}, de placa {_placa(o)}.&quot;)
+        + _servicios(o, &quot;Total por pagar&quot;)
+        + _aviso(f&quot;&lt;b&gt;Para recogerlo:&lt;/b&gt; acérquese al taller y pague la orden {o[&#x27;orden&#x27;]}. {_e(o[&#x27;asesor&#x27;])} le entregará el auto.&quot;, &quot;#e3f6ef&quot;), m)</code></pre></details></section><section class="panel" id="correo-4"><h2>4. Comprobante</h2><p>El cliente tiene constancia de lo que pagó.</p><div class="t"><table class="pt"><thead><tr><th>Dato</th><th>Detalle</th></tr></thead><tbody><tr><td>Evento</td><td><code>PAGADA</code></td></tr><tr><td>Qué lo dispara</td><td>El asesor registra el pago.</td></tr><tr><td>Pantalla</td><td>Detalle de la orden, botón <b>Registrar pago</b></td></tr><tr><td>Función de la app</td><td><code>avanzar()</code> guarda el pago y llama a <code>llegar_a(i, "PAGADA")</code></td></tr><tr><td>Herramienta</td><td>Notebook de Fabric</td></tr><tr><td>Cuándo sale</td><td>En la próxima ejecución del notebook.</td></tr><tr><td>Destinatario</td><td>Cliente</td></tr><tr><td>Datos que usa</td><td>Cliente, auto, servicios, monto, medio y fecha de pago</td></tr><tr><td>Asunto</td><td>Recibimos su pago</td></tr></tbody></table></div><h3>Paso a paso</h3><ol><li>La app guarda el aviso en <code>taller.notificaciones</code> con canal <code>PYTHON</code> y estado <code>PENDIENTE</code>.</li><li>El aviso se guarda en la misma transacción que la orden: se guardan los dos o ninguno.</li><li>Al ejecutarse, el notebook busca los avisos pendientes.</li><li>Lee en Azure SQL la orden, el cliente, el auto, los servicios y el pago.</li><li>Arma el correo con la plantilla y lo entrega al flujo de Logic Apps.</li><li>Cambia el estado a <code>ENVIADO</code>, <code>SIMULADO</code> o <code>ERROR</code>.</li></ol><h3>Reglas del negocio</h3><ul><li>Cada orden tiene un solo pago, así que tiene un solo comprobante.</li><li>Muestra el monto, la fecha, el medio de pago y los servicios.</li><li>Este pago alimenta el ticket promedio.</li></ul><figure><a href="/static/fabric/correo-comprobante.png"><img src="/static/fabric/correo-comprobante.png" alt="Correo de ejemplo: Comprobante" loading="lazy" style="max-width:620px"></a><figcaption>Así lo recibe el destinatario.</figcaption></figure><h3>Cómo probarlo</h3><p>Registre el pago de una orden lista y ejecute el notebook.</p><details class="cod"><summary>Ver la plantilla en <code>plantillas.py</code></summary><pre><code>def comprobante(o):
+    t = &quot;Recibimos su pago&quot;
+    m = f&quot;Hola {o[&#x27;cliente&#x27;]}. Recibimos su pago de {_s(o[&#x27;pagado&#x27;])} por la orden {o[&#x27;orden&#x27;]}, auto {o[&#x27;placa&#x27;]}. Ya puede recogerlo.&quot;
+    return t, m, _marco(t, _p(f&quot;Hola {_e(_nombre(o))}: gracias por su pago. {_e(o[&#x27;asesor&#x27;])} ya puede entregarle el auto.&quot;)
+        + _filas([(&quot;Orden&quot;, o[&quot;orden&quot;]), (&quot;Auto&quot;, f&quot;{o[&#x27;marca&#x27;]} {o[&#x27;modelo&#x27;]}, {o[&#x27;placa&#x27;]}&quot;), (&quot;Fecha de pago&quot;, o[&quot;fecha_pago&quot;]), (&quot;Medio de pago&quot;, o[&quot;medio&quot;])])
+        + _servicios(o, &quot;Total pagado&quot;) + _p(&#x27;&lt;span style=&quot;font-size:14px;color:#59617f&quot;&gt;Este correo es una constancia de demostración. No es un comprobante tributario.&lt;/span&gt;&#x27;), m)</code></pre></details></section><section class="panel" id="correo-5"><h2>5. Reporte del indicador</h2><p>La gerencia se entera del desvío sin abrir el tablero.</p><div class="t"><table class="pt"><thead><tr><th>Dato</th><th>Detalle</th></tr></thead><tbody><tr><td>Evento</td><td><code>GERENCIA</code></td></tr><tr><td>Qué lo dispara</td><td>Se ejecuta el notebook. Se puede programar cada mañana.</td></tr><tr><td>Pantalla</td><td>Ninguna. No depende de una orden</td></tr><tr><td>Función de la app</td><td>Sección 3 del notebook</td></tr><tr><td>Herramienta</td><td>Notebook de Fabric</td></tr><tr><td>Cuándo sale</td><td>Con la frecuencia que elija la gerencia.</td></tr><tr><td>Destinatario</td><td>Gerencia</td></tr><tr><td>Datos que usa</td><td>Órdenes, monto y ticket por asesor, desde <code>TALLER_WH</code></td></tr><tr><td>Asunto</td><td>Ticket promedio: semáforo, seguido del color</td></tr></tbody></table></div><h3>Paso a paso</h3><ol><li>El notebook suma lo cobrado en los últimos 30 días, por asesor, en el warehouse.</li><li>Calcula el ticket promedio.</li><li>Asigna el semáforo según la meta de S/ 500 y el mínimo de S/ 400.</li><li>Convierte el total a dólares con el tipo de cambio público.</li><li>Arma el reporte y lo entrega por Logic Apps al correo de la gerencia.</li></ol><h3>Reglas del negocio</h3><ul><li>Calcula el ticket promedio de los últimos 30 días.</li><li>Asigna el color: verde desde S/ 500, amarillo desde S/ 400, rojo por debajo.</li><li>Si el tipo de cambio no responde, el reporte sale igual, sin dólares.</li></ul><figure><a href="/static/fabric/correo-gerencia.png"><img src="/static/fabric/correo-gerencia.png" alt="Correo de ejemplo: Reporte del indicador" loading="lazy" style="max-width:620px"></a><figcaption>Así lo recibe el destinatario.</figcaption></figure><h3>Cómo probarlo</h3><p>Ejecute el notebook completo y escriba su correo cuando lo pida.</p><details class="cod"><summary>Ver la plantilla en <code>plantillas.py</code></summary><pre><code>def reporte_gerencia(k):
+    &quot;&quot;&quot;El reporte del indicador. k: ticket, meta, minimo, ordenes, monto, dolares (o None) y asesores [(nombre, órdenes, ticket)].&quot;&quot;&quot;
+    luz, fondo = (&quot;VERDE&quot;, &quot;#d9f5ea&quot;) if k[&quot;ticket&quot;] &gt;= k[&quot;meta&quot;] else (&quot;AMARILLO&quot;, &quot;#fff4d6&quot;) if k[&quot;ticket&quot;] &gt;= k[&quot;minimo&quot;] else (&quot;ROJO&quot;, &quot;#fde3e7&quot;)
+    falta = k[&quot;meta&quot;] - k[&quot;ticket&quot;]; c = f&quot;{_F}font-size:15px;color:#141b3c;padding:10px 0;border-bottom:1px solid #e1e5f2;&quot;
+    filas = &quot;&quot;.join(f&#x27;&lt;tr&gt;&lt;td style=&quot;{c}&quot;&gt;{_e(n)}&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;{c}&quot;&gt;{int(o)} órdenes&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;{c}&quot;&gt;{_s(t)}&lt;/td&gt;&lt;/tr&gt;&#x27; for n, o, t in k[&quot;asesores&quot;])
+    frase = f&quot;Semáforo {luz}. &quot; + (f&quot;Faltan {_s(falta)} por orden para llegar a la meta de {_s(k[&#x27;meta&#x27;])}.&quot; if falta &gt; 0 else f&quot;Se cumple la meta de {_s(k[&#x27;meta&#x27;])}.&quot;)
+    cobro = f&quot;En 30 días se cobró {_s(k[&#x27;monto&#x27;])} en {k[&#x27;ordenes&#x27;]} órdenes.&quot; + (f&quot; Equivale a US$ {k[&#x27;dolares&#x27;]:,.0f}.&quot; if k.get(&quot;dolares&quot;) else &quot;&quot;)
+    html = _marco(f&quot;Ticket promedio: {_s(k[&#x27;ticket&#x27;])}&quot;, _aviso(f&quot;&lt;b&gt;{frase}&lt;/b&gt;&quot;, fondo) + _p(cobro)
+        + f&#x27;&lt;table role=&quot;presentation&quot; width=&quot;100%&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;margin:0 0 20px&quot;&gt;{filas}&lt;/table&gt;&#x27; + _p(&quot;Acción propuesta: ofrecer un servicio adicional en cada ingreso.&quot;), frase)
+    return f&quot;Ticket promedio: semáforo {luz}&quot;, f&quot;{frase} {cobro}&quot;, html</code></pre></details></section><section class="panel" id="logic-apps"><h2>El flujo de Logic Apps, por dentro</h2><p>El flujo <code>taller-andino-correos</code> tiene dos piezas. Sirve para los cinco correos, porque el contenido llega ya armado.</p><div class="t"><table class="pt"><thead><tr><th>Pieza</th><th>Nombre</th><th>Qué hace</th></tr></thead><tbody><tr><td>Disparador</td><td><code>La_app_avisa</code></td><td>Espera un POST con los datos en JSON</td></tr><tr><td>Acción</td><td><code>Enviar_correo</code></td><td>Envía el correo con la conexión de Outlook</td></tr></tbody></table></div><h3>Los datos que recibe</h3><div class="t"><table class="pt"><thead><tr><th>Campo</th><th>Tipo</th><th>Obligatorio</th><th>Uso</th></tr></thead><tbody><tr><td><code>para</code></td><td>texto</td><td>Sí</td><td>Dirección del destinatario</td></tr><tr><td><code>asunto</code></td><td>texto</td><td>Sí</td><td>Asunto</td></tr><tr><td><code>html</code></td><td>texto</td><td>Sí</td><td>Cuerpo con diseño</td></tr><tr><td><code>mensaje</code></td><td>texto</td><td>No</td><td>La versión en texto simple</td></tr><tr><td><code>orden</code></td><td>número</td><td>No</td><td>Número de orden, para rastrear</td></tr><tr><td><code>evento</code></td><td>texto</td><td>No</td><td>Paso del proceso que lo originó</td></tr></tbody></table></div><pre><code>{
+  &quot;para&quot;: &quot;cliente@correo.com&quot;,
+  &quot;asunto&quot;: &quot;Su auto está listo&quot;,
+  &quot;mensaje&quot;: &quot;Hola. Terminamos los trabajos de su auto.&quot;,
+  &quot;html&quot;: &quot;&lt;h1&gt;Su auto está listo&lt;/h1&gt;&quot;,
+  &quot;orden&quot;: 318,
+  &quot;evento&quot;: &quot;LISTA&quot;
+}</code></pre><h3>Lo que hace la acción</h3><pre><code>{
+  &quot;method&quot;: &quot;post&quot;,
+  &quot;path&quot;: &quot;/v2/Mail&quot;,
+  &quot;body&quot;: {
+    &quot;To&quot;: &quot;@triggerBody()?[&#x27;para&#x27;]&quot;,
+    &quot;Subject&quot;: &quot;@triggerBody()?[&#x27;asunto&#x27;]&quot;,
+    &quot;Body&quot;: &quot;@triggerBody()?[&#x27;html&#x27;]&quot;,
+    &quot;Importance&quot;: &quot;Normal&quot;
+  }
+}</code></pre><h3>Cómo crearlo en el portal de Azure</h3><ol><li>Cree una <b>Logic App</b> de tipo Consumption.</li><li>En el diseñador, elija el disparador <b>When a HTTP request is received</b>.</li><li>Pegue el esquema de <a href="https://github.com/alanferrandiz/taller-andino-pucp/blob/main/app/logic_app/esquema_del_disparador.json">esquema_del_disparador.json</a>.</li><li>Agregue la acción <b>Outlook.com, Send an email (V2)</b> e inicie sesión con la cuenta que enviará.</li><li>En To, Subject y Body, elija <code>para</code>, <code>asunto</code> y <code>html</code>.</li><li>Guarde y copie la URL del disparador.</li><li>En la aplicación de Azure, póngala en la variable <code>LOGIC_APP_URL</code> y reinicie.</li></ol><p class="ojo">La URL funciona como una clave: quien la tenga puede enviar correos con su cuenta. No la suba a GitHub ni la muestre en clase.</p><h3>Cómo la llama la aplicación</h3><pre><code>def por_logic_app(para, asunto, mensaje, html, **extra):
+    datos = json.dumps(dict(para=para, asunto=asunto, mensaje=mensaje, html=html, **extra)).encode()
+    p = urllib.request.Request(os.environ[&quot;LOGIC_APP_URL&quot;], datos, {&quot;Content-Type&quot;: &quot;application/json&quot;})
+    with urllib.request.urlopen(p, timeout=20): pass
+
+
+def enviar(canal, para, asunto, mensaje, html, **extra):
+    &quot;&quot;&quot;Devuelve (estado, detalle). Nunca lanza un error: una falla de correo no debe detener la operación.&quot;&quot;&quot;
+    if para.lower().endswith(&quot;@example.com&quot;): return &quot;SIMULADO&quot;, &quot;Dirección ficticia&quot;
+    if not configurado(canal): return &quot;SIMULADO&quot;, f&quot;{CANALES[canal]} no está configurado&quot;
+    try:
+        if canal == &quot;PYTHON&quot;: return &quot;PENDIENTE&quot;, &quot;Espera la próxima ejecución del notebook&quot;
+        por_logic_app(para, asunto, mensaje, html, **extra); return &quot;ENVIADO&quot;, &quot;Aceptado por el flujo de Logic Apps&quot;
+    except urllib.error.HTTPError as e: return &quot;ERROR&quot;, f&quot;Logic Apps respondió {e.code}&quot;
+    except Exception as e: return &quot;ERROR&quot;, type(e).__name__      # sin el texto, que podría incluir la URL secreta</code></pre><details class="cod"><summary>Ver el flujo completo, <code>flujo.json</code></summary><pre><code>{
+  &quot;location&quot;: &quot;northcentralus&quot;,
+  &quot;properties&quot;: {
+    &quot;state&quot;: &quot;Enabled&quot;,
+    &quot;definition&quot;: {
+      &quot;$schema&quot;: &quot;https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#&quot;,
+      &quot;contentVersion&quot;: &quot;1.0.0.0&quot;,
+      &quot;parameters&quot;: {
+        &quot;$connections&quot;: {
+          &quot;defaultValue&quot;: {},
+          &quot;type&quot;: &quot;Object&quot;
+        }
+      },
+      &quot;triggers&quot;: {
+        &quot;La_app_avisa&quot;: {
+          &quot;type&quot;: &quot;Request&quot;,
+          &quot;kind&quot;: &quot;Http&quot;,
+          &quot;inputs&quot;: {
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;object&quot;,
+              &quot;properties&quot;: {
+                &quot;para&quot;: {
+                  &quot;type&quot;: &quot;string&quot;
+                },
+                &quot;asunto&quot;: {
+                  &quot;type&quot;: &quot;string&quot;
+                },
+                &quot;mensaje&quot;: {
+                  &quot;type&quot;: &quot;string&quot;
+                },
+                &quot;html&quot;: {
+                  &quot;type&quot;: &quot;string&quot;
+                },
+                &quot;orden&quot;: {
+                  &quot;type&quot;: &quot;integer&quot;
+                },
+                &quot;evento&quot;: {
+                  &quot;type&quot;: &quot;string&quot;
+                }
+              },
+              &quot;required&quot;: [
+                &quot;para&quot;,
+                &quot;asunto&quot;,
+                &quot;html&quot;
+              ]
+            }
+          }
+        }
+      },
+      &quot;actions&quot;: {
+        &quot;Enviar_correo&quot;: {
+          &quot;type&quot;: &quot;ApiConnection&quot;,
+          &quot;runAfter&quot;: {},
+          &quot;inputs&quot;: {
+            &quot;host&quot;: {
+              &quot;connection&quot;: {
+                &quot;name&quot;: &quot;@parameters(&#x27;$connections&#x27;)[&#x27;outlook&#x27;][&#x27;connectionId&#x27;]&quot;
+              }
+            },
+            &quot;method&quot;: &quot;post&quot;,
+            &quot;path&quot;: &quot;/v2/Mail&quot;,
+            &quot;body&quot;: {
+              &quot;To&quot;: &quot;@triggerBody()?[&#x27;para&#x27;]&quot;,
+              &quot;Subject&quot;: &quot;@triggerBody()?[&#x27;asunto&#x27;]&quot;,
+              &quot;Body&quot;: &quot;@triggerBody()?[&#x27;html&#x27;]&quot;,
+              &quot;Importance&quot;: &quot;Normal&quot;
+            }
+          }
+        }
+      },
+      &quot;outputs&quot;: {}
+    },
+    &quot;parameters&quot;: {
+      &quot;$connections&quot;: {
+        &quot;value&quot;: {
+          &quot;outlook&quot;: {
+            &quot;connectionId&quot;: &quot;/subscriptions/@@SUSCRIPCION@@/resourceGroups/pucpdemo/providers/Microsoft.Web/connections/taller-andino-outlook&quot;,
+            &quot;connectionName&quot;: &quot;taller-andino-outlook&quot;,
+            &quot;id&quot;: &quot;/subscriptions/@@SUSCRIPCION@@/providers/Microsoft.Web/locations/northcentralus/managedApis/outlook&quot;
+          }
+        }
+      }
+    }
+  }
+}</code></pre></details></section><section class="panel" id="notebook"><h2>El notebook de Python, por dentro</h2><p><code>NB_TALLER_CORREOS</code> corre en Fabric con el motor Python 3.11.</p><figure><a href="/static/fabric/notebook-correos.png"><img src="/static/fabric/notebook-correos.png" alt="Notebook NB_TALLER_CORREOS en Fabric" loading="lazy"></a><figcaption>Las primeras celdas: la explicación, la configuración y la función que envía. Se ocultó el nombre del servidor.</figcaption></figure><h3>Paso 0. Configuración</h3><p>Pide la contraseña de Azure SQL, la URL de Logic Apps y el correo de la gerencia. No las guarda.</p><pre><code>from getpass import getpass
+import json, html, urllib.request
+
+# No escriba las claves en el código: el notebook las pide al ejecutarse.
+# Para programarlo sin nadie delante, guárdelas en Azure Key Vault y use notebookutils.credentials.getSecret(...)
+SERVIDOR, BASE, USUARIO = &quot;SU_SERVIDOR.database.windows.net&quot;, &quot;pucp&quot;, &quot;taller_app&quot;
+CLAVE = getpass(&quot;Contraseña de Azure SQL: &quot;)
+LOGIC_APP_URL = getpass(&quot;URL de la Logic App: &quot;)
+GERENCIA = input(&quot;Correo que recibe el reporte: &quot;)
+META, MINIMO = 500, 400</code></pre><h3>Función que entrega un correo</h3><p>Igual que la aplicación: si la dirección es de ejemplo, no envía nada.</p><pre><code>def enviar(para, asunto, mensaje, cuerpo=None, orden=0, evento=&quot;NOTEBOOK&quot;):
+    &quot;&quot;&quot;Entrega un correo por Logic Apps. Devuelve (estado, detalle).&quot;&quot;&quot;
+    if para.lower().endswith(&quot;@example.com&quot;): return &quot;SIMULADO&quot;, &quot;Dirección ficticia&quot;
+    cuerpo = cuerpo or f&quot;&lt;h2&gt;{html.escape(asunto)}&lt;/h2&gt;&lt;p&gt;{html.escape(mensaje)}&lt;/p&gt;&quot;
+    datos = json.dumps(dict(para=para, asunto=asunto, mensaje=mensaje, html=cuerpo, orden=orden, evento=evento)).encode()
+    try:
+        urllib.request.urlopen(urllib.request.Request(LOGIC_APP_URL, datos, {&quot;Content-Type&quot;: &quot;application/json&quot;}), timeout=20).close()
+        return &quot;ENVIADO&quot;, &quot;Enviado por el notebook de Fabric&quot;
+    except Exception as e:
+        return &quot;ERROR&quot;, type(e).__name__      # sin el texto, que podría incluir la URL secreta</code></pre><h3>Paso 1. Enviar los pendientes</h3><p>Lee hasta 50 avisos por ejecución. El cambio de estado se guarda uno por uno: si algo falla a la mitad, los ya enviados no se repiten.</p><pre><code>import pyodbc
+con = pyodbc.connect(f&quot;Driver={{ODBC Driver 18 for SQL Server}};Server=tcp:{SERVIDOR},1433;Database={BASE};Uid={USUARIO};Pwd={{{CLAVE}}};Encrypt=yes;&quot;, timeout=60)
+cur = con.cursor()
+cur.execute(&quot;SELECT TOP 50 id, orden_id, para, asunto, mensaje, evento FROM taller.notificaciones WHERE canal = &#x27;PYTHON&#x27; AND estado = &#x27;PENDIENTE&#x27; ORDER BY id&quot;)
+pendientes = cur.fetchall()
+
+def datos(orden):
+    &quot;&quot;&quot;La orden con su cliente, sus servicios y su pago: lo que necesitan las plantillas.&quot;&quot;&quot;
+    cur.execute(&quot;&quot;&quot;SELECT o.id, c.nombre, a.nombre, v.placa, v.marca, v.modelo, v.anio, o.notas, p.monto, p.medio, p.fecha
+        FROM taller.ordenes o JOIN taller.vehiculos v ON v.id = o.vehiculo_id JOIN taller.clientes c ON c.id = v.cliente_id
+        JOIN taller.asesores a ON a.id = o.asesor_id LEFT JOIN taller.pagos p ON p.orden_id = o.id WHERE o.id = ?&quot;&quot;&quot;, orden)
+    r = cur.fetchone()
+    cur.execute(&quot;SELECT s.nombre, d.precio FROM taller.orden_detalle d JOIN taller.servicios s ON s.id = d.servicio_id WHERE d.orden_id = ? ORDER BY d.id&quot;, orden)
+    serv = [dict(nombre=x[0], precio=x[1]) for x in cur.fetchall()]; total = sum(x[&quot;precio&quot;] for x in serv)
+    return dict(orden=r[0], cliente=r[1], asesor=r[2], placa=r[3], marca=r[4], modelo=r[5], anio=r[6], notas=r[7], servicios=serv, total=total,
+                pagado=r[8] or total, medio=r[9] or &quot;&quot;, fecha_pago=f&quot;{r[10]:%d/%m/%Y %H:%M}&quot; if r[10] else &quot;&quot;)
+
+for id_, orden, para, asunto, mensaje, evento in pendientes:
+    cuerpo = POR_EVENTO[evento](datos(orden))[2]
+    estado, detalle = enviar(para, asunto, mensaje, cuerpo, orden=orden, evento=evento)
+    cur.execute(&quot;UPDATE taller.notificaciones SET estado = ?, detalle = ? WHERE id = ? AND estado = &#x27;PENDIENTE&#x27;&quot;, estado, detalle, id_)
+    con.commit()
+    print(id_, asunto, estado)
+print(len(pendientes), &quot;correos procesados&quot;)
+con.close()</code></pre><h3>Paso 2. Traer el tipo de cambio</h3><p>Es un dato externo y gratuito. Si el servicio no responde, el reporte sale sin dólares.</p><pre><code>def tipo_de_cambio():
+    &quot;&quot;&quot;Soles por dólar, del servicio público open.er-api.com. Si no responde, el reporte sale sin dólares.&quot;&quot;&quot;
+    try:
+        with urllib.request.urlopen(&quot;https://open.er-api.com/v6/latest/USD&quot;, timeout=15) as r: return float(json.load(r)[&quot;rates&quot;][&quot;PEN&quot;])
+    except Exception as e:
+        print(&quot;Sin tipo de cambio:&quot;, type(e).__name__); return None
+tc = tipo_de_cambio(); print(&quot;Soles por dólar:&quot;, tc)</code></pre><h3>Paso 3. Calcular el indicador y enviar el reporte</h3><pre><code>import notebookutils
+wh = notebookutils.data.connect_to_artifact(&quot;TALLER_WH&quot;)
+kpi = wh.query(&quot;&quot;&quot;
+SELECT a.asesor, SUM(h.pagada) AS ordenes, SUM(h.monto_pagado) AS monto,
+       SUM(h.monto_pagado) / NULLIF(SUM(h.pagada), 0) AS ticket
+FROM dbo.hecho_ordenes h JOIN dbo.dim_asesor a ON a.asesor_id = h.asesor_id
+WHERE h.pagada = 1 AND h.fecha &gt;= DATEADD(day, -30, CAST(GETDATE() AS date))
+GROUP BY a.asesor ORDER BY ticket DESC&quot;&quot;&quot;)
+n, monto = int(kpi[&quot;ordenes&quot;].sum()), float(kpi[&quot;monto&quot;].sum())
+ticket = monto / n if n else 0
+asunto, resumen, cuerpo = reporte_gerencia(dict(ticket=ticket, meta=META, minimo=MINIMO, ordenes=n, monto=monto, dolares=monto / tc if tc else None,
+    asesores=[(f.asesor, f.ordenes, float(f.ticket)) for f in kpi.itertuples()]))
+print(asunto, &quot;-&quot;, resumen)
+print(enviar(GERENCIA, asunto, resumen, cuerpo, evento=&quot;GERENCIA&quot;))</code></pre><h3>Cómo ejecutarlo</h3><ol><li>Abra <code>NB_TALLER_CORREOS</code> en el workspace.</li><li>Confirme que arriba diga <b>Python</b>, no PySpark.</li><li>Pulse <b>Run all</b> y responda las tres preguntas.</li><li>Revise el resultado de cada celda: muestra el número de aviso y su estado.</li></ol><p>Para programarlo sin nadie delante, guarde las claves en Azure Key Vault y reemplace <code>getpass</code> por <code>notebookutils.credentials.getSecret</code>.</p></section><section class="panel" id="conectar"><h2>Cómo se conecta con el proceso</h2><p>El vínculo entre cada paso y su correo está en un solo lugar, <code>proceso.py</code>:</p><pre><code>CORREOS = {
+    &quot;REGISTRO&quot;: (&#x27;PYTHON&#x27;, &#x27;Bienvenida&#x27;),
+    &quot;COTIZADA&quot;: (&#x27;LOGIC_APP&#x27;, &#x27;Cotización&#x27;),
+    &quot;LISTA&quot;: (&#x27;LOGIC_APP&#x27;, &#x27;Auto listo&#x27;),
+    &quot;PAGADA&quot;: (&#x27;PYTHON&#x27;, &#x27;Comprobante&#x27;),
+}</code></pre><p>Cuando una orden cambia de estado, la aplicación anota el paso y prepara su correo:</p><pre><code>def avisar(orden_id, evento):
+    &quot;&quot;&quot;Guarda el correo que el proceso define para ese evento. Se envía después de confirmar la transacción.&quot;&quot;&quot;
+    if evento in CORREOS:
+        d = datos_correo(orden_id); asunto, mensaje, _ = plantillas.POR_EVENTO[evento](d)
+        nid = bd().insertar(&quot;notificaciones&quot;, orden_id=orden_id, para=d[&quot;correo&quot;], asunto=asunto[:120], evento=evento, canal=CORREOS[evento][0], estado=&quot;PENDIENTE&quot;,
+            detalle=None, fecha=db.txt(db.ahora()), mensaje=mensaje[:500])
+        g.setdefault(&quot;por_enviar&quot;, []).append(nid)
+
+
+def llegar_a(orden_id, estado, quien):
+    &quot;&quot;&quot;Registra el hito en el historial y dispara su automatización.&quot;&quot;&quot;
+    bd().insertar(&quot;orden_eventos&quot;, orden_id=orden_id, estado=estado, quien=quien, fecha=db.txt(db.ahora()))
+    avisar(orden_id, estado)</code></pre><h3>Cómo agregar un correo nuevo</h3><ol><li>Escriba su plantilla en <code>plantillas.py</code> y agréguela a <code>POR_EVENTO</code>.</li><li>Agregue el evento en <code>CORREOS</code>, con su canal.</li><li>Describa la automatización en <code>AUTOMATIZACIONES</code>.</li><li>Si usa el canal <code>PYTHON</code>, copie la plantilla también al notebook.</li></ol></section></div>{% endraw %}{% endblock %}
