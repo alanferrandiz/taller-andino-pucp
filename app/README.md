@@ -28,7 +28,15 @@ Sin configurar nada, la app usa la base local `taller.db`, con seis meses de dat
 | Asesor | Buscar o registrar clientes, crear órdenes y avanzarlas por el proceso |
 
 El cliente no entra a la app. Como indica el diagrama, siempre lo registra un asesor, y sigue su orden por correo.
-El administrador crea a los asesores en Usuarios. Cada uno entra con su cuenta de Microsoft.
+Cualquier cuenta de Microsoft puede entrar. La primera vez, la app crea su usuario como asesor.
+
+### Clave de administrador
+
+1. En Azure, agregue la variable `CLAVE_ADMIN` con una clave larga, de 16 caracteres o más. No la suba a GitHub.
+2. Con la clave activa, todos entran como asesor. Solo es administrador quien escribe la clave, con cualquier cuenta y solo en esa sesión.
+3. Tras 5 errores, ese usuario espera 15 minutos. Si cambia la clave, las sesiones de administrador se cierran.
+
+Sin `CLAVE_ADMIN`, manda el rol de la tabla `usuarios`. Para limitar el ingreso a ciertas organizaciones, use `ORGANIZACIONES`.
 
 ### Ver la app como asesor
 
@@ -49,6 +57,7 @@ No es una simulación: las órdenes que registre se guardan a nombre del asesor 
 | `correo.py` | Los dos caminos de correo: notebook de Fabric y Logic Apps |
 | `db.py` | La conexión y los datos de muestra |
 | `sql/` | Las tablas de Azure SQL y el KPI en T-SQL y DAX |
+| `pruebas/` | Pruebas automáticas: `python -m pytest pruebas` |
 | `fabric/` | El notebook y los procedimientos que cargan la estrella |
 
 ## De dónde sale cada dato
@@ -91,7 +100,7 @@ El camino de cada uno se cambia en `CORREOS`, dentro de `proceso.py`. Sin config
 
        az webapp config set --name taller-andino-XXXX --resource-group SU_GRUPO --startup-file "gunicorn --workers 1 --threads 4 --timeout 600 app:app"
 
-4. En Settings, Environment variables, agregue `ADMIN_CORREO`, `MS_CLIENT_ID`, `SECRET_KEY` y la cadena de Azure SQL. No suba `configuracion.env`.
+4. En Settings, Environment variables, agregue `CLAVE_ADMIN`, `ADMIN_CORREO`, `MS_CLIENT_ID`, `SECRET_KEY` y la cadena de Azure SQL. No suba `configuracion.env`.
 
 Sin Azure SQL, los datos vuelven a la muestra cuando la app se reinicia.
 

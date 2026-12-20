@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block t %}Administrador{% endblock %}{% block c %}<h1>Entrar como administrador</h1><p class="sub">Escriba la clave de seguridad. Vale solo para esta sesión.</p>
+<div class="panel"><form class="fila" method="post" action="{{ url_for('acceso.administrador') }}"><label>Clave de seguridad<input type="password" name="clave" required autofocus autocomplete="off" maxlength="200"></label><button class="btn">Entrar como administrador</button><a class="btn sec" href="{{ url_for('clientes') }}">Seguir como asesor</a></form></div>{% endblock %}

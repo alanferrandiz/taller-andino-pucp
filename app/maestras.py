@@ -62,7 +62,7 @@ def leer(t, m, i):
         if d.get("rol") == "ADMIN": d["asesor_id"] = None
         antes = b.una("SELECT correo, clave FROM usuarios WHERE id = ?", i) if i else None
         if not antes or antes["correo"] != d.get("correo"): d["clave"] = acceso.PENDIENTE      # se enlaza con Microsoft en el primer ingreso
-        if i == g.usuario["id"] and d.get("rol") != "ADMIN": err.append("No puede quitarse a sí mismo el rol de administrador.")
+        if i == g.usuario["id"] and d.get("rol") != "ADMIN" and not acceso.CLAVE_ADMIN: err.append("No puede quitarse a sí mismo el rol de administrador.")
     for c in m["unicos"]:
         if d.get(c) and b.una(f"SELECT id FROM {t} WHERE {c} = ? AND id <> ?", d[c], i or 0): err.append(f"Ya existe un registro con ese dato: {d[c]}.")
     return d, err
@@ -87,7 +87,7 @@ def pagina(t, m, datos=None, errores=()):
     for f in filas + ([actual] if actual else []): f.pop("clave", None)
     return render_template("maestras.html", t=t, m=m, tablas=TABLAS, filas=filas, q=q, editar=editar if actual else None, errores=errores,
         datos=datos if datos is not None else actual or {}, clientes=clientes, asesores=asesores, nombre_asesor={a["id"]: a["nombre"] for a in asesores}, nombre_cliente={c["id"]: c["nombre"] for c in clientes},
-        total=b.una(f"SELECT COUNT(*) AS n FROM {t}")["n"], yo=g.usuario["id"])
+        total=b.una(f"SELECT COUNT(*) AS n FROM {t}")["n"], yo=g.usuario["id"], con_clave=bool(acceso.CLAVE_ADMIN))
 
 
 @zona.route("/maestras/<t>", methods=["GET", "POST"])

@@ -6,6 +6,8 @@ Proyecto de muestra del curso **Building Cloud Business Applications** (PUCP, Di
 
 **Documentación detallada:** https://alanferrandiz.github.io/taller-andino-pucp/documentacion.html
 
+**Guía técnica:** https://alanferrandiz.github.io/taller-andino-pucp/tecnica.html
+
 **Guía de las 24 pantallas:** https://alanferrandiz.github.io/taller-andino-pucp/pantallas.html
 
 Un asesor registra la orden del cliente en la app, Azure SQL la guarda, Microsoft Fabric la lleva a un data warehouse y Power BI muestra si el taller llega a su meta de ticket promedio.

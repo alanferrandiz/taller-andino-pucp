@@ -3,3 +3,4 @@ taller.db
 .env
 venv/
 configuracion.env
+.pytest_cache/

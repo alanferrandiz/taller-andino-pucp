@@ -16,7 +16,7 @@ abrir.onclick=()=>poner(!b.classList.contains(k));
 // Un clic en el botón o en cualquier parte libre de la franja la esconde
 menu.onclick=e=>{if(!e.target.closest('a')){poner(true);abrir.focus()}};
 document.addEventListener('submit',e=>{if(e.target.dataset.ok&&!confirm(e.target.dataset.ok))e.preventDefault()});
-{% if request.method == 'GET' and request.endpoint not in ('nueva', 'powerbi', 'acceso.mi_usuario') and g.usuario %}// Datos casi en tiempo real: vuelve a leer la base cada 5 segundos y cambia solo lo que cambió
+{% if request.method == 'GET' and request.endpoint not in ('nueva', 'powerbi', 'acceso.mi_usuario', 'acceso.administrador') and g.usuario %}// Datos casi en tiempo real: vuelve a leer la base cada 5 segundos y cambia solo lo que cambió
 const cont=document.getElementById('cont'),lectura=document.getElementById('lectura');let escribiendo=false,ultima=cont.innerHTML;
 cont.addEventListener('input',()=>escribiendo=true);
 const refrescar=async()=>{try{if(!document.hidden&&!escribiendo&&!cont.querySelector('input:focus,select:focus,textarea:focus,button:focus')){

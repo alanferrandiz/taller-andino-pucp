@@ -80,7 +80,7 @@ def fecha(v):
 @app.context_processor
 def _comun():
     u = g.get("usuario") or {}; admin = u.get("rol") == "ADMIN"
-    return dict(con_microsoft=bool(microsoft.CLIENTE), usuario=u.get("nombre", "Visitante"), es_admin=admin, viendo=g.get("viendo"), ESTADOS=ESTADOS, CAMINO=CAMINO, ES_AZURE=db.ES_AZURE, CANALES=correo.CANALES, META=META_TICKET, MINIMO=MINIMO_TICKET,
+    return dict(con_microsoft=bool(microsoft.CLIENTE), clave_admin=bool(acceso.CLAVE_ADMIN), usuario=u.get("nombre", "Visitante"), es_admin=admin, viendo=g.get("viendo"), ESTADOS=ESTADOS, CAMINO=CAMINO, ES_AZURE=db.ES_AZURE, CANALES=correo.CANALES, META=META_TICKET, MINIMO=MINIMO_TICKET,
                 avisos=bd().filas("SELECT * FROM notificaciones ORDER BY id DESC", maximo=6) if admin else [])
 
 
