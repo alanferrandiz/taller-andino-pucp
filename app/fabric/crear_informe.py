@@ -30,7 +30,10 @@ combo = lambda i, p: columna(i, p, "Ticket promedio por mes (meta: S/ 500)", "di
 h1 = hoja("p1", "Inicio", [tit("a1", "¿Llega el taller a la meta de ticket promedio?", "Taller Andino. Empresa y datos ficticios. Fuente: data warehouse TALLER_WH."), reloj("a2", (30, 120, 600, 350)), combo("a3", (650, 120, 600, 350))] + [vis(i, "card", (30 + 308 * n, 490, 296, 200), t, {"Values": [m]}, **frase) for n, (i, t, m) in enumerate([("a4", "¿Qué pasa?", "*Qué pasa"), ("a5", "¿Por qué?", "*Por qué"), ("a6", "¿Cuánto cuesta?", "*Cuánto cuesta")])] + [nota("a7", (954, 490, 296, 200), ("¿Qué hacer?", "13pt", "#121a42", "bold"), ("Ofrecer un servicio adicional en cada ingreso y medir el cambio a 30 días.", "15pt", "#121a42", "normal"))])
 h2 = hoja("p2", "Indicador", [tit("b1", "Indicador: ticket promedio", "Cuánto paga en promedio un cliente por cada orden atendida."), reloj("b2", (30, 120, 600, 330)), nota("b3", (660, 120, 590, 330), ("Fórmula: monto pagado / órdenes pagadas", "16pt", "#121a42", "bold"), ("Meta: S/ 500 por orden. Frecuencia: mensual.", "14pt", "#121a42", "normal"), ("Verde: S/ 500 o más. Amarillo: de S/ 400 a menos de S/ 500. Rojo: menos de S/ 400.", "14pt", "#121a42", "normal"), ("Nace en el paso «Paga el servicio» del proceso.", "14pt", "#121a42", "normal")), dato("b4", (30, 470, 296, 200), "Ticket promedio", T), dato("b5", (338, 470, 296, 200), "Monto pagado", M), dato("b6", (646, 470, 296, 200), "Órdenes pagadas", P), dato("b7", (954, 470, 296, 200), "Ingreso por alcanzar", "*Ingreso por alcanzar")])
 h3 = hoja("p3", "Tablero", [tit("c1", "Tablero general", "Elija un asesor, un mes o una marca de auto. Clic derecho en un asesor: Obtener detalles."), filtro("c2", (30, 115, 390, 84), "Asesor", "dim_asesor.asesor"), filtro("c3", (445, 115, 390, 84), "Mes", "dim_fecha.mes"), filtro("c4", (860, 115, 390, 84), "Marca del auto", "dim_vehiculo.marca"), dato("c5", (30, 212, 296, 120), "Ticket promedio", T), dato("c6", (338, 212, 296, 120), "Monto pagado", M), dato("c7", (646, 212, 296, 120), "Cotizaciones aprobadas", "*% aprobadas"), dato("c8", (954, 212, 296, 120), "Horas del ingreso a la entrega", "*Horas de ciclo"), columna("c9", (30, 345, 600, 350), "Monto pagado por mes", "dim_fecha.mes", M), barra("c10", (650, 345, 295, 350), "Ticket por asesor", "dim_asesor.asesor", T), barra("c11", (955, 345, 295, 350), "Órdenes con adicional", "dim_asesor.asesor", "*% con adicional")])
-# ---------- Diez preguntas. Cada página: la pregunta, el gráfico con la respuesta resaltada, la respuesta escrita y su lectura.
+# ---------- Diez preguntas, con el formato de los portafolios: pregunta arriba, gráfico al centro y respuesta escrita.
+# Atributos preatentivos, para ver la respuesta antes de leerla:
+#   color: una sola barra naranja y el resto gris    posición: de mayor a menor, y la línea de la meta
+#   tamaño: el ganador y su valor en letra grande    grosor: negrita solo en las palabras clave de la pregunta
 # clave: (número, título corto, pregunta, campo, medida, formato DAX, frase con {0} nombre y {1} valor, vínculo con el indicador, decisión, límite)
 PREGUNTAS = [
  (1, "¿Qué asesor logra el mayor ticket promedio?", "dim_asesor.asesor", T, "S/ #,0", "{0} logra el mayor ticket promedio, con {1} por orden.", "Muestra quién ya está más cerca de la meta de S/ 500.", "Tomar como modelo su forma de atender y compartirla con el equipo.", "El promedio sube o baja mucho si un asesor tiene pocas órdenes."),
@@ -53,17 +56,38 @@ def medidas_nuevas():
         tabla = f'TOPN(1, FILTER(ADDCOLUMNS(ALL({dax(c)}), "@v", {dax(m)}), NOT ISBLANK([@v]) && NOT ISBLANK({dax(c)})), [@v], DESC)'
         valor = f'SUBSTITUTE(FORMAT(MAXX(t, [@v]), "{"0%" if fmt == "0 %" else fmt.replace("S/ ", "")}"), "%", " %")'
         r[f"Respuesta {n}"] = f'VAR t = {tabla} RETURN "{a}" & MAXX(t, {dax(c)}) & "{b}{"S/ " if fmt[0] == "S" else ""}" & {valor} & "{d}"'
-        r[f"Color {n}"] = f'VAR t = MAXX(ALL({dax(c)}), {dax(m)}) RETURN IF({dax(m)} = t, "#FF6A3D", "#B9C3E6")'
+        r[f"Ganador {n}"] = f'VAR t = {tabla} RETURN MAXX(t, {dax(c)})'
+        r[f"Valor {n}"] = f'VAR t = {tabla} RETURN "{"S/ " if fmt[0] == "S" else ""}" & {valor} & "{" h" if m == "*Horas de ciclo" else ""}"'
+        r[f"Color {n}"] = f'VAR t = MAXX(ALL({dax(c)}), {dax(m)}) RETURN IF({dax(m)} = t, "#FF6A3D", "#C9CCD6")'
     return r
 navegar = lambda i: caja(pos(20, 4, 1240, 34), {"id": i, "visualType": "pageNavigator", "drillFilterOtherVisuals": True, "objects": {"pages": prop(showHiddenPages=lit("false"), showTooltipPages=lit("false")), "text": [{"properties": {"fontSize": lit("9D")}, "selector": {"id": "default"}}]}})
 volver = lambda i: caja(pos(24, 18, 44, 44), {"id": i, "visualType": "actionButton", "drillFilterOtherVisuals": True, "objects": {"icon": [{"properties": {"shapeType": txt("back")}, "selector": {"id": "default"}}]}, "vcObjects": {"visualLink": prop(show=lit("true"), type=txt("Back")), "background": prop(show=lit("false"))}})
+# Palabras de cada pregunta que van en negrita
+CLAVES = {1: ["asesor", "mayor ticket promedio"], 2: ["asesor", "más servicios adicionales"], 3: ["servicio", "más ingreso"], 4: ["marca", "más ingreso"], 5: ["modelo", "mayor ticket promedio"], 6: ["mes", "más alto", "ticket promedio"], 7: ["día de la semana", "más"], 8: ["medio de pago", "más"], 9: ["asesor", "más cotizaciones aprobadas"], 10: ["marca", "tarda más"]}
+def con_negrita(n, texto):
+    partes = re.split("(" + "|".join(sorted(map(re.escape, CLAVES[n]), key=len, reverse=True)) + ")", texto)
+    return [{"value": p, "textStyle": {"fontSize": "20pt", "color": "#121a42", "fontWeight": "bold" if p in CLAVES[n] else "normal"}} for p in partes if p]
+def titulo_pregunta(i, n, texto):
+    runs = [{"value": f"{n}. ", "textStyle": {"fontSize": "20pt", "color": "#ff6a3d", "fontWeight": "bold"}}] + con_negrita(n, texto)
+    periodo = [{"value": "Incluye todos los meses cargados, salvo que elija uno.", "textStyle": {"fontSize": "10pt", "color": "#59617f"}}]
+    return caja(pos(30, 46, 1220, 76), {"id": i, "visualType": "textbox", "drillFilterOtherVisuals": True, "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": runs}, {"textRuns": periodo}]}}]}, "vcObjects": {"background": prop(show=lit("false"))}})
+grande = lambda tam, color: dict(labels=prop(fontSize=lit(f"{tam}D"), color=col(color), bold=lit("true")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
+def boton_detalle(i, destino):
+    """Se activa al elegir una barra. Hace lo mismo que el clic derecho, Obtener detalles."""
+    return caja(pos(930, 546, 320, 44), {"id": i, "visualType": "actionButton", "drillFilterOtherVisuals": True, "objects": {"icon": [{"properties": {"shapeType": txt("blank")}, "selector": {"id": "default"}}], "text": [{"properties": {"show": lit("true"), "text": txt("Ver detalle de la barra"), "fontSize": lit("12D"), "bold": lit("true"), "fontColor": col("#FFFFFF")}, "selector": {"id": "default"}}], "fill": [{"properties": {"show": lit("true"), "fillColor": col("#2B54F0"), "transparency": lit("0D")}, "selector": {"id": "default"}}]}, "vcObjects": {"visualLink": prop(show=lit("true"), type=txt("Drillthrough"), drillthroughSection=txt(destino)), "background": prop(show=lit("false"))}})
 def pagina_pregunta(n, pregunta, c, m, fmt, frase_, vinculo, decision, limite):
+    q = f"q{n}"; tiempo = ent(c) == "dim_fecha"; destino = "detalle_" + next(k for k, _, x in CAMPOS if x == c)
     color = [{"properties": {"fill": {"solid": {"color": {"expr": {"Measure": {"Expression": {"SourceRef": {"Entity": H}}, "Property": f"Color {n}"}}}}}}, "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}}]
-    tiempo = ent(c) == "dim_fecha"; q = f"q{n}"
-    graf = vis(q + "g", "clusteredColumnChart" if tiempo else "clusteredBarChart", (30, 190, 780, 500), pregunta, {"Category": [c], "Y": [m]}, (c, 1) if tiempo else (m, 2), **{**azul, "dataPoint": color})
+    objetos = {**azul, "dataPoint": color, "labels": prop(show=lit("true"), fontSize=lit("12D"), bold=lit("true"), color=col("#121A42"))}
+    if m == T: objetos["y1AxisReferenceLine"] = [{"properties": {"show": lit("true"), "displayName": txt("Meta S/ 500"), "value": lit("500D"), "lineColor": col("#121A42"), "style": txt("dashed"), "dataLabelShow": lit("true"), "dataLabelText": txt("Name"), "dataLabelColor": col("#121A42")}, "selector": {"id": "1"}}]
+    eje = {"dim_asesor.asesor": "asesor", "dim_servicio.servicio": "servicio", "dim_vehiculo.marca": "marca", "dim_vehiculo.modelo": "modelo", "dim_fecha.mes": "mes", "dim_fecha.dia_semana": "día"}.get(c, "medio de pago")
+    graf = vis(q + "g", "clusteredColumnChart" if tiempo else "clusteredBarChart", (30, 126, 880, 464), f"{nom(m)} por {eje}", {"Category": [c], "Y": [m]}, (c, 1) if tiempo else (m, 2), **objetos)
     corte = ("Asesor", "dim_asesor.asesor") if tiempo or c == H + ".medio_pago" else ("Mes", "dim_fecha.mes")
-    lectura = nota(q + "l", (830, 290, 420, 400), ("Vínculo con el indicador", "13pt", "#121a42", "bold"), (vinculo, "12pt", "#141b3c", "normal"), ("Decisión sugerida", "13pt", "#121a42", "bold"), (decision, "12pt", "#141b3c", "normal"), ("Límite del análisis", "13pt", "#121a42", "bold"), (limite, "12pt", "#141b3c", "normal"), ("Ver el detalle", "13pt", "#121a42", "bold"), ("Clic derecho en una barra, Obtener detalles, y elija la página.", "12pt", "#141b3c", "normal"))
-    return hoja(f"pregunta{n}", f"P{n}", [navegar(q + "n"), nota(q + "t", (30, 44, 1220, 56), (f"{n}. {pregunta}", "24pt", "#121a42", "bold")), vis(q + "r", "card", (30, 104, 1220, 76), "Respuesta", {"Values": [f"*Respuesta {n}"]}, **frase), filtro(q + "f", (830, 190, 420, 84), *corte), graf, lectura])
+    tarjeta = lambda i, p, t, med, ob: vis(q + i, "card", p, t, {"Values": [med]}, **ob)
+    return hoja(f"pregunta{n}", f"Pregunta {n}", [navegar(q + "n"), titulo_pregunta(q + "t", n, pregunta), graf, filtro(q + "f", (930, 126, 320, 76), *corte),
+        tarjeta("w", (930, 212, 320, 78), "Destaca", f"*Ganador {n}", grande(18, "#FF6A3D")), tarjeta("v", (930, 298, 320, 78), nom(m), f"*Valor {n}", grande(24, "#FF6A3D")),
+        nota(q + "l", (930, 382, 320, 160), ("Decisión sugerida", "11pt", "#121a42", "bold"), (decision, "10pt", "#59617f", "normal"), ("Límite del análisis", "11pt", "#121a42", "bold"), (limite, "10pt", "#59617f", "normal")),
+        boton_detalle(q + "b", destino), tarjeta("r", (30, 602, 1220, 92), "Respuesta", f"*Respuesta {n}", grande(17, "#121A42"))])
 # Una página de detalle por campo. Se llega con clic derecho desde cualquier gráfico que use ese campo.
 CAMPOS = [("asesor", "Detalle por asesor", "dim_asesor.asesor"), ("servicio", "Detalle por servicio", "dim_servicio.servicio"), ("marca", "Detalle por marca", "dim_vehiculo.marca"), ("modelo", "Detalle por modelo", "dim_vehiculo.modelo"), ("mes", "Detalle por mes", "dim_fecha.mes"), ("dia", "Detalle por día", "dim_fecha.dia_semana"), ("medio", "Detalle por medio de pago", H + ".medio_pago")]
 def pagina_detalle(clave, titulo, c):
@@ -85,7 +109,7 @@ partes = {"definition": {"parts": [parte("definition.pbir", pbir), parte("report
 c, ws = fabric.FabricRestClient(), fabric.get_workspace_id()
 # 1. Agrega al modelo las medidas de las preguntas. Si ya existían, las reemplaza.
 def con_medidas(tmdl):
-    tmdl = re.sub(r"\n\tmeasure '(?:Respuesta|Color) \d+' =[^\n]*(?:\n\t\t[^\n]*|\n(?=\n))*", "", tmdl.replace("\r\n", "\n"))
+    tmdl = re.sub(r"\n\tmeasure '(?:Respuesta|Color|Ganador|Valor) \d+' =[^\n]*(?:\n\t\t[^\n]*|\n(?=\n))*", "", tmdl.replace("\r\n", "\n"))
     linea = re.search(r"(?m)^table hecho_ordenes[^\n]*\n(?:\t[^\n:]+: [^\n]*\n)*", tmdl).end()
     return tmdl[:linea] + "".join(f"\n\tmeasure '{k}' = {v}\n" for k, v in medidas_nuevas().items()) + tmdl[linea:]
 ruta = f"/v1/workspaces/{ws}/semanticModels/{modelo}"
