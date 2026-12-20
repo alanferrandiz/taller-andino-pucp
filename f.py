@@ -1,2 +1,3 @@
 NOMBRE = 'Taller Andino PRUEBA'
-exec(urllib.request.urlopen('https://raw.githubusercontent.com/alanferrandiz/taller-andino-pucp/6c0e3cd0356f5bd20c592dcec810582911d03e2f/app/fabric/crear_informe.py').read().decode())
+r_ = urllib.request.Request('https://api.github.com/repos/alanferrandiz/taller-andino-pucp/contents/app/fabric/crear_informe.py?ref=preguntas-powerbi', headers={'Accept': 'application/vnd.github.raw'})
+exec(urllib.request.urlopen(r_).read().decode())
