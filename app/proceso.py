@@ -85,7 +85,7 @@ AUTOMATIZACIONES = [
          dispara="El asesor registra la primera orden de un cliente.", cuando="En la próxima ejecución del notebook. No es urgente.",
          reglas=["Solo se envía una vez: en la primera orden del cliente.", "Toma el nombre, el auto y el asesor de la orden.", "Explica qué sigue: cotización, aprobación y entrega."],
          para="Cliente", beneficio="El cliente sabe quién lo atiende y qué esperar."),
-    dict(evento="COTIZADA", nombre="Cotización", herramienta="Azure Logic Apps", hecha="Flujo visual: recibe los datos por HTTP y los envía con Outlook.",
+    dict(evento="COTIZADA", nombre="Cotización", herramienta="Azure Logic Apps", hecha="Flujo visual: recibe los datos por HTTP y los envía con Azure Communication Services.",
          dispara="El asesor registra el requerimiento, o agrega o quita un servicio.", cuando="Al momento. El cliente debe decidir.",
          reglas=["Lista cada servicio con su precio y suma el total.", "Si cambia un servicio, se envía la cotización corregida.", "La orden queda en espera: no pasa al taller hasta que el asesor registre la aprobación."],
          para="Cliente", beneficio="Nadie repara un auto sin un precio aceptado."),

@@ -78,16 +78,16 @@ El camino de cada uno se cambia en `CORREOS`, dentro de `proceso.py`. Sin config
 
 ### A. Azure Logic Apps (flujo `taller-andino-correos`)
 
-`logic_app/flujo.json` define el disparador HTTP y la acción que envía el correo. `logic_app/conexion.json` define la conexión con Outlook.com.
+`logic_app/flujo.json` define el disparador HTTP y la acción HTTP que envía el correo con Azure Communication Services, desde el remitente del taller. El flujo entra con su identidad administrada: no guarda contraseñas.
 
-1. En el portal de Azure, abra la conexión `taller-andino-outlook`, elija Edit API connection, Authorize, inicie sesión y guarde.
+1. En Cloud Shell, desde la raíz del repositorio, ejecute `python3 app/logic_app/crear_remitente.py`. Crea el remitente, actualiza el flujo y le da permiso.
 2. Abra la Logic App y copie la HTTP URL del disparador.
 3. Pegue esa URL en `LOGIC_APP_URL` y reinicie la app. La URL es una clave: no la comparta ni la suba a GitHub.
 
 ### B. Notebook de Fabric
 
 1. En el workspace, elija Import, Notebook, y suba `fabric/NB_TALLER_CORREOS.ipynb`.
-2. Ejecútelo. Pide la contraseña de Azure SQL, la URL de la Logic App y el correo de gerencia. No quedan guardados.
+2. Ejecute la celda 2, escriba en los tres campos la contraseña de Azure SQL, la URL de la Logic App y el correo de gerencia, y ejecute el resto. Las claves no quedan guardadas.
 3. Envía los correos pendientes, trae el tipo de cambio y manda el reporte del KPI.
 
 ## Publicar en Azure App Service

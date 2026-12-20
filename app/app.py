@@ -532,7 +532,7 @@ def caso():
 def arquitectura(): return render_template("arquitectura.html")
 
 
-# Documentación dentro de la app. Las tres páginas las escribe herramientas/documentar.py
+# Documentación dentro de la app. Las cuatro páginas las escribe herramientas/documentar.py
 @app.get("/documentacion/fabric")
 def doc_fabric(): return render_template("doc_fabric.html")
 
@@ -543,6 +543,10 @@ def doc_correos(): return render_template("doc_correos.html")
 
 @app.get("/documentacion/sql")
 def doc_sql(): return render_template("doc_sql.html")
+
+
+@app.get("/documentacion/operacion")
+def doc_operacion(): return render_template("doc_operacion.html")
 
 
 @app.get("/modelo")
