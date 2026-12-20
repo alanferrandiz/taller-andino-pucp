@@ -102,7 +102,7 @@ AUTOMATIZACIONES = [
          reglas=["Calcula el ticket promedio de los últimos 30 días.", "Asigna el color: verde desde S/ 500, amarillo desde S/ 400, rojo por debajo.", "Si el tipo de cambio no responde, el reporte sale igual, sin dólares."],
          para="Gerencia", beneficio="La gerencia se entera del desvío sin abrir el tablero."),
     dict(evento=None, nombre="Carga al data warehouse", herramienta="Dataflow de Fabric", hecha="Power Query, sin código, más dos procedimientos SQL.",
-         dispara="Se ejecuta el dataflow DF_TALLER y luego los procedimientos.", cuando="Hoy se ejecuta a mano. Se puede programar.",
+         dispara="Un pipeline ejecuta el dataflow DF_TALLER y luego los procedimientos.", cuando="Cada día, a las 4:00 a. m. (hora de Lima).",
          reglas=["Copia ocho tablas de Azure SQL sin frenar la operación.", "Quita duplicados: si se cargan dos veces los mismos datos, los totales no cambian.", "Arma las tablas de hechos y dimensiones que lee Power BI."],
          para="Power BI", beneficio="El informe muestra los mismos totales que la operación."),
 ]
