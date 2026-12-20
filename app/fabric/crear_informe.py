@@ -27,7 +27,7 @@ barra = lambda i, p, t, c, v: vis(i, "clusteredBarChart", p, t, {"Category": [c]
 columna = lambda i, p, t, c, v: vis(i, "clusteredColumnChart", p, t, {"Category": [c], "Y": [v]}, (c, 1), **azul)
 dato = lambda i, p, t, v: vis(i, "card", p, t, {"Values": [v]}, **num)
 filtro = lambda i, p, t, c: vis(i, "slicer", p, t, {"Values": [c]}, (c, 1), data=prop(mode=txt("Dropdown")), header=prop(show=lit("false")))
-reloj = lambda i, p: vis(i, "gauge", p, "Ticket promedio contra la meta de S/ 500", {"Y": [T], "TargetValue": ["*Meta"], "MaxValue": ["*Tope"]}, dataPoint=prop(fill=col("#2B54F0"), target=col("#121A42")))
+reloj = lambda i, p: vis(i, "gauge", p, "Ticket promedio contra la meta de S/ 500", {"Y": [T], "TargetValue": ["*Meta"], "MaxValue": ["*Tope"]}, dataPoint=prop(fill={"solid": {"color": {"expr": {"Measure": {"Expression": {"SourceRef": {"Entity": H}}, "Property": "Color del semáforo"}}}}}, target=col("#121A42")))
 combo = lambda i, p: columna(i, p, "Ticket promedio por mes (meta: S/ 500)", "dim_fecha.mes", T)
 def boton_detalle(i, destino, p=(930, 546, 320, 44), apagado="Elija una barra para ver su detalle"):
     """Se activa al elegir una barra. Hace lo mismo que el clic derecho, Obtener detalles."""
@@ -39,9 +39,61 @@ def boton_detalle(i, destino, p=(930, 546, 320, 44), apagado="Elija una barra pa
         "shape": [{"properties": {"tileShape": txt("rectangleRounded"), "rectangleRoundedCurve": lit("10L")}, "selector": {"id": "default"}}],
         "outline": [{"properties": {"show": lit("false")}}],
         "fill": [mostrar, fondo("default", "#2B54F0"), fondo("disabled", "#DDE3F8")]}, "vcObjects": {"visualLink": prop(show=lit("true"), type=txt("Drillthrough"), drillthroughSection=txt(destino)), "background": prop(show=lit("false"))}})
-h1 = hoja("p1", "Inicio", [tit("a1", "¿Llega el taller a la meta de ticket promedio?", "Taller Andino. Empresa y datos ficticios. Fuente: data warehouse TALLER_WH."), reloj("a2", (30, 120, 600, 350)), combo("a3", (650, 120, 600, 298)), boton_detalle("a8", "detalle_mes", (650, 428, 600, 42), "Elija un mes para ver sus órdenes")] + [vis(i, "card", (30 + 308 * n, 490, 296, 200), t, {"Values": [m]}, **frase) for n, (i, t, m) in enumerate([("a4", "¿Qué pasa?", "*Qué pasa"), ("a5", "¿Por qué?", "*Por qué"), ("a6", "¿Cuánto cuesta?", "*Cuánto cuesta")])] + [nota("a7", (954, 490, 296, 200), ("¿Qué hacer?", "13pt", "#121a42", "bold"), ("Ofrecer un servicio adicional en cada ingreso y medir el cambio a 30 días.", "15pt", "#121a42", "normal"))])
-h2 = hoja("p2", "Indicador", [tit("b1", "Indicador: ticket promedio", "Cuánto paga en promedio un cliente por cada orden atendida."), reloj("b2", (30, 120, 600, 400)), barra("b8", (660, 270, 590, 200), "Ticket promedio por asesor", "dim_asesor.asesor", T), boton_detalle("b9", "detalle_asesor", (660, 480, 590, 40), "Elija un asesor para ver sus órdenes"), nota("b3", (660, 114, 590, 150), ("Fórmula: monto pagado / órdenes pagadas", "16pt", "#121a42", "bold"), ("Meta: S/ 500 por orden. Frecuencia: mensual.", "14pt", "#121a42", "normal"), ("Verde: S/ 500 o más. Amarillo: de S/ 400 a menos de S/ 500. Rojo: menos de S/ 400.", "14pt", "#121a42", "normal"), ("Nace en el paso «Paga el servicio» del proceso.", "14pt", "#121a42", "normal")), dato("b4", (30, 534, 296, 156), "Ticket promedio", T), dato("b5", (338, 534, 296, 156), "Monto pagado", M), dato("b6", (646, 534, 296, 156), "Órdenes pagadas", P), dato("b7", (954, 534, 296, 156), "Ingreso por alcanzar", "*Ingreso por alcanzar")])
-h3 = hoja("p3", "Tablero", [tit("c1", "Tablero general", "Elija un asesor, un mes o una marca de auto. Para ver las órdenes, elija una barra y pulse el botón de abajo."), filtro("c2", (30, 115, 390, 84), "Asesor", "dim_asesor.asesor"), filtro("c3", (445, 115, 390, 84), "Mes", "dim_fecha.mes"), filtro("c4", (860, 115, 390, 84), "Marca del auto", "dim_vehiculo.marca"), dato("c5", (30, 212, 296, 120), "Ticket promedio", T), dato("c6", (338, 212, 296, 120), "Monto pagado", M), dato("c7", (646, 212, 296, 120), "Cotizaciones aprobadas", "*% aprobadas"), dato("c8", (954, 212, 296, 120), "Horas del ingreso a la entrega", "*Horas de ciclo"), columna("c9", (30, 345, 600, 300), "Monto pagado por mes", "dim_fecha.mes", M), barra("c10", (650, 345, 295, 300), "Ticket por asesor", "dim_asesor.asesor", T), barra("c11", (955, 345, 295, 300), "Órdenes con adicional", "dim_asesor.asesor", "*% con adicional"), boton_detalle("c12", "detalle_mes", (30, 656, 600, 40), "Elija un mes para ver sus órdenes"), boton_detalle("c13", "detalle_asesor", (650, 656, 600, 40), "Elija un asesor para ver sus órdenes")])
+def fondo_de(v, c, radio=14):
+    """Pone un color de fondo con esquinas redondeadas a un cuadro de texto."""
+    x = json.loads(v["config"]); m = marco(""); m["background"], m["border"] = prop(show=lit("true"), color=col(c), transparency=lit("0D")), prop(show=lit("true"), color=col(c), radius=lit(f"{radio}D"))
+    x["singleVisual"]["vcObjects"] = m; v["config"] = json.dumps(x); return v
+blanca = lambda i, p, *l: fondo_de(nota(i, p, *l), "#FFFFFF")
+lectura = dict(labels=prop(fontSize=lit("12D"), color=col("#121A42")), categoryLabels=prop(show=lit("false")), wordWrap=prop(show=lit("true")))
+def fila(i, y, alto, rotulo, ingles, contenido, ancho=560, lado=200):
+    """Una fila de ficha: rótulo azul a la izquierda y su texto a la derecha. Si el texto empieza con *, es una medida."""
+    r = fondo_de(nota(i + "r", (30, y, lado, alto), (rotulo, "15pt", "#ffffff", "bold"), (ingles, "9pt", "#b9c2ee", "normal")), "#121A42")
+    p = (30 + lado + 10, y, ancho, alto)
+    if contenido[0] == "*": return [r, vis(i + "c", "card", p, "", {"Values": [contenido]}, **lectura)]
+    return [r, blanca(i + "c", p, (contenido, "12pt", "#121a42", "normal"))]
+grafico_adicional = lambda i, p: barra(i, p, "Órdenes con un servicio adicional, por asesor", "dim_asesor.asesor", "*% con adicional")
+# ---------- La historia, con la estructura de los portafolios: inicio, caso de negocio, indicador, dashboard y reporte.
+h1 = hoja("p1", "Inicio", [tit("a1", "¿Llega el taller a la meta de ticket promedio?", "Taller Andino. Empresa y datos ficticios. Fuente: data warehouse TALLER_WH."), reloj("a2", (30, 108, 600, 390)), combo("a3", (650, 108, 600, 338)), boton_detalle("a8", "detalle_mes", (650, 456, 600, 42), "Elija un mes para ver sus órdenes")] + [
+    blanca(f"a{4 + n}", (30 + 308 * n, 514, 296, 176), (t, "15pt", "#2b54f0", "bold"), (d, "12pt", "#121a42", "normal")) for n, (t, d) in enumerate([
+        ("1. Caso de negocio", "Qué quiere lograr el taller, con qué estrategia y cuánto ganaría."), ("2. Indicador", "Qué mide el ticket promedio, cómo se calcula y cuándo está en verde."),
+        ("3. Dashboard", "Los números de hoy, con filtros por asesor, mes y marca."), ("4. Reporte", "La historia completa: qué pasa, por qué importa y qué hacer. Luego, diez preguntas.")])])
+h2 = hoja("p2", "Caso de negocio", [tit("e1", "Caso de negocio: vender más en cada visita", "Taller Andino repara autos particulares. Cobra bien los servicios principales, pero no siempre ofrece un adicional."),
+    *fila("e2", 108, 184, "Objetivo", "Objective", "*Objetivo del caso"),
+    *fila("e3", 304, 184, "Estrategia", "Strategy", "Ofrecer al menos un servicio adicional en cada ingreso, como alineamiento o cambio de filtro. Usar como modelo la forma de atender del asesor que más adicionales vende y medir el cambio a 30 días."),
+    *fila("e4", 500, 190, "Costo y beneficio", "Cost-benefit", "*Beneficio del caso"),
+    grafico_adicional("e5", (820, 108, 430, 526)), boton_detalle("e6", "detalle_asesor", (820, 646, 430, 44), "Elija un asesor para ver sus órdenes")])
+rango = lambda i, x, c, letra, a, b: fondo_de(nota(i, (x, 578, 180, 112), (a, "15pt", letra, "bold"), (b, "11pt", letra, "normal")), c)
+h3 = hoja("p3", "Indicador", [tit("b1", "Indicador: ticket promedio mensual", "Cuánto paga en promedio un cliente por cada orden atendida."),
+    *fila("b2", 108, 108, "Definición", "Definition", "Es el monto promedio que paga un cliente por cada orden. Si sube, el taller gana más con los mismos autos. Si baja, conviene revisar precios y servicios ofrecidos."),
+    *fila("b3", 226, 88, "Fórmula", "Formula", "Monto pagado en el periodo  ÷  Órdenes pagadas en el periodo"),
+    *fila("b4", 324, 88, "Unidad y frecuencia", "Unit and frequency", "Soles por orden. Se revisa cada mes."),
+    *fila("b5", 422, 146, "Impacto económico", "Economic impact", "*Impacto del indicador"),
+    fondo_de(nota("b6", (30, 578, 200, 112), ("Rangos", "15pt", "#ffffff", "bold"), ("Ranges", "9pt", "#b9c2ee", "normal")), "#121A42"),
+    rango("b7", 240, "#12A37F", "#ffffff", "Verde", "S/ 500 o más"), rango("b8", 430, "#FFB81F", "#121a42", "Amarillo", "De S/ 400 a menos de S/ 500"), rango("b9", 620, "#D93A54", "#ffffff", "Rojo", "Menos de S/ 400"),
+    dato("b10", (820, 108, 430, 130), "Ticket promedio actual", T), barra("b11", (820, 250, 430, 384), "Ticket promedio por asesor", "dim_asesor.asesor", T), boton_detalle("b12", "detalle_asesor", (820, 646, 430, 44), "Elija un asesor para ver sus órdenes")])
+h4 = hoja("p4", "Dashboard", [tit("c1", "Dashboard de Taller Andino", "Filtre por asesor, mes o marca. Para ver las órdenes, elija una barra y pulse el botón de abajo."), filtro("c2", (30, 104, 296, 78), "Asesor", "dim_asesor.asesor"), filtro("c3", (338, 104, 296, 78), "Mes", "dim_fecha.mes"), filtro("c4", (646, 104, 296, 78), "Marca del auto", "dim_vehiculo.marca"), vis("c14", "card", (954, 104, 296, 78), "Último pago registrado", {"Values": ["*Último pago"]}, **frase),
+    reloj("c15", (30, 194, 604, 240)), dato("c5", (646, 194, 296, 114), "Ticket promedio", T), dato("c6", (954, 194, 296, 114), "Monto pagado", M), dato("c7", (646, 320, 296, 114), "Cotizaciones aprobadas", "*% aprobadas"), dato("c8", (954, 320, 296, 114), "Horas del ingreso a la entrega", "*Horas de ciclo"),
+    columna("c9", (30, 446, 604, 204), "Monto pagado por mes", "dim_fecha.mes", M), barra("c10", (646, 446, 296, 204), "Ticket por asesor", "dim_asesor.asesor", T), barra("c11", (954, 446, 296, 204), "Órdenes con adicional", "dim_asesor.asesor", "*% con adicional"), boton_detalle("c12", "detalle_mes", (30, 658, 604, 38), "Elija un mes para ver sus órdenes"), boton_detalle("c13", "detalle_asesor", (646, 658, 604, 38), "Elija un asesor para ver sus órdenes")])
+brecha = vis("f2", "clusteredColumnChart", (30, 104, 740, 290), "Monto cobrado y monto si se llegara a la meta, por mes", {"Category": ["dim_fecha.mes"], "Y": [M, "*Monto con la meta"]}, ("dim_fecha.mes", 1), **{**azul, "labels": prop(show=lit("true"), fontSize=lit("10D"), labelDisplayUnits=lit("1D")), "legend": prop(show=lit("true"), position=txt("Top")),
+    "dataPoint": [{"properties": {"fill": col("#2B54F0")}, "selector": {"metadata": ref(M)}}, {"properties": {"fill": col("#FF6A3D")}, "selector": {"metadata": ref("*Monto con la meta")}}]})
+h5 = hoja("p5", "Reporte", [tit("f1", "Reporte: cada auto que sale sin un adicional baja el ticket", "La historia en tres pasos. La diferencia entre las dos barras es lo que el taller dejó de cobrar."),
+    brecha, boton_detalle("f3", "detalle_mes", (30, 402, 740, 38), "Elija un mes para ver sus órdenes"), grafico_adicional("f4", (790, 104, 460, 290)), boton_detalle("f5", "detalle_asesor", (790, 402, 460, 38), "Elija un asesor para ver sus órdenes"),
+    *fila("f6", 452, 74, "¿Qué pasa?", "What", "*Historia qué pasa", 990, 220), *fila("f7", 534, 74, "¿Por qué importa?", "So what", "*Historia por qué importa", 990, 220), *fila("f8", 616, 74, "¿Qué hacer?", "Now what", "*Historia qué hacer", 990, 220)])
+def medidas_historia():
+    """Textos que se escriben solos con los datos. Cambian con los filtros."""
+    soles = lambda x: f'"S/ " & FORMAT({x}, "#,0")'
+    luz = 'VAR t = [Ticket promedio] VAR luz = IF(t >= [Meta], "verde", IF(t >= 400, "amarillo", "rojo")) '
+    con, sin = [f"CALCULATE([Ticket promedio], hecho_ordenes[con_adicional] = {n})" for n in (1, 0)]
+    fin = 'FORMAT(CALCULATE(MAX(hecho_ordenes[fecha]), hecho_ordenes[pagada] = 1), "dd/MM/yyyy")'
+    return {"Último pago": fin,
+        "Color del semáforo": 'VAR t = [Ticket promedio] RETURN IF(t >= [Meta], "#12A37F", IF(t >= 400, "#FFB81F", "#D93A54"))',
+        "Monto con la meta": "[Monto pagado] + [Ingreso por alcanzar]",
+        "Objetivo del caso": luz + f'RETURN "Al " & {fin} & ", el ticket promedio es " & {soles("t")} & " (semáforo " & luz & "). El objetivo es llegar a " & {soles("[Meta]")} & " por orden (semáforo verde) en los próximos 30 días."',
+        "Beneficio del caso": f'"Beneficio: llegar a la meta habría sumado " & {soles("[Ingreso por alcanzar]")} & " en las " & FORMAT([Órdenes pagadas], "#,0") & " órdenes pagadas. Costo: horas de capacitación de los asesores, que el taller debe estimar antes de empezar. No se compran equipos."',
+        "Impacto del indicador": f'VAR n = [Órdenes pagadas] RETURN "Cada sol adicional en el ticket suma " & {soles("n")} & " en " & FORMAT(n, "#,0") & " órdenes pagadas. Pasar de " & {soles("[Ticket promedio]")} & " a " & {soles("[Meta]")} & " habría sumado " & {soles("[Ingreso por alcanzar]")} & " sin atender más autos."',
+        "Historia qué pasa": luz + f'RETURN "El ticket promedio es " & {soles("t")} & ", en semáforo " & luz & ". Con un servicio adicional es " & {soles(con)} & "; sin él, " & {soles(sin)} & "."',
+        "Historia por qué importa": f'"Cada orden queda " & {soles("MAX([Meta] - [Ticket promedio], 0)")} & " por debajo de la meta. En " & FORMAT([Órdenes pagadas], "#,0") & " órdenes pagadas son " & {soles("[Ingreso por alcanzar]")} & " que el taller no cobró."',
+        "Historia qué hacer": '"Ofrecer un servicio adicional en cada ingreso. Compartir con el equipo la forma de atender de " & [Ganador 2] & " y medir el ticket a los 30 días."'}
 # ---------- Diez preguntas, con el formato de los portafolios: pregunta arriba, gráfico al centro y respuesta escrita.
 # Atributos preatentivos, para ver la respuesta antes de leerla:
 #   color: una sola barra naranja y el resto gris    posición: de mayor a menor, y la línea de la meta
@@ -128,7 +180,7 @@ def pagina_detalle(clave, titulo, c):
     x = json.loads(h["config"]); x["visibility"] = 1; h["config"] = json.dumps(x); return h
 preguntas, detalles = [pagina_pregunta(*p) for p in PREGUNTAS], [pagina_detalle(*c) for c in CAMPOS]
 TEMA = {"name": "CY24SU10", "dataColors": ["#2B54F0", "#FF6A3D", "#12A37F", "#FFB81F", "#8D6BF0", "#F0526A", "#59617F", "#7FA0FF"], "foreground": "#141B3C", "background": "#FFFFFF", "tableAccent": "#2B54F0", "textClasses": {"label": {"fontFace": "Segoe UI", "fontSize": 10, "color": "#141B3C"}, "callout": {"fontFace": "Segoe UI Semibold", "fontSize": 26, "color": "#121A42"}, "title": {"fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#121A42"}}, "visualStyles": {"*": {"*": {}}}}
-informe = {"config": json.dumps({"version": "5.59", "themeCollection": {"baseTheme": {"name": "CY24SU10", "version": "5.61", "type": 2}}, "activeSectionIndex": 0, "defaultDrillFilterOtherVisuals": True, "linguisticSchemaSyncVersion": 0, "settings": {"useNewFilterPaneExperience": True, "allowChangeFilterTypes": True, "useStylableVisualContainerHeader": True, "queryLimitOption": 6, "exportDataMode": 1, "useDefaultAggregateDisplayName": True}, "objects": {"section": prop(verticalAlignment=txt("Top")), "outspacePane": prop(expanded=lit("false"))}}), "layoutOptimization": 0, "resourcePackages": [{"resourcePackage": {"disabled": False, "items": [{"name": "CY24SU10", "path": "BaseThemes/CY24SU10.json", "type": 202}], "name": "SharedResources", "type": 2}}], "sections": [h1, h2, h3] + preguntas + detalles}
+informe = {"config": json.dumps({"version": "5.59", "themeCollection": {"baseTheme": {"name": "CY24SU10", "version": "5.61", "type": 2}}, "activeSectionIndex": 0, "defaultDrillFilterOtherVisuals": True, "linguisticSchemaSyncVersion": 0, "settings": {"useNewFilterPaneExperience": True, "allowChangeFilterTypes": True, "useStylableVisualContainerHeader": True, "queryLimitOption": 6, "exportDataMode": 1, "useDefaultAggregateDisplayName": True}, "objects": {"section": prop(verticalAlignment=txt("Top")), "outspacePane": prop(expanded=lit("false"))}}), "layoutOptimization": 0, "resourcePackages": [{"resourcePackage": {"disabled": False, "items": [{"name": "CY24SU10", "path": "BaseThemes/CY24SU10.json", "type": 202}], "name": "SharedResources", "type": 2}}], "sections": [h1, h2, h3, h4, h5] + preguntas + detalles}
 informe["pods"] = [{"name": "Pod" + k, "boundSection": "detalle_" + k, "parameters": json.dumps([{"name": "Param_F" + k, "boundFilter": "F" + k, "isLegacySingleSelection": False, "asAggregation": False, "fieldExpr": {"Column": {"Expression": {"SourceRef": {"Entity": ent(x)}}, "Property": nom(x)}}}]), "type": 1, "config": json.dumps({"acceptsFilterContext": 0})} for k, _, x in CAMPOS]
 # ---------- Diseño común: menú lateral oscuro, como el de la aplicación, y el contenido a la derecha.
 ANCHO, ALTO, MENU = 1464, 823, 190
@@ -158,9 +210,9 @@ partes = {"definition": {"parts": [parte("definition.pbir", pbir), parte("report
 c, ws = fabric.FabricRestClient(), fabric.get_workspace_id()
 # 1. Agrega al modelo las medidas de las preguntas. Si ya existían, las reemplaza.
 def con_medidas(tmdl):
-    tmdl = re.sub(r"\n\tmeasure '(?:Respuesta|Color|Ganador|Valor) \d+' =[^\n]*(?:\n\t\t[^\n]*|\n(?=\n))*", "", tmdl.replace("\r\n", "\n"))
+    tmdl = re.sub(r"\n\tmeasure '(?:(?:Respuesta|Color|Ganador|Valor) \d+|" + "|".join(medidas_historia()) + r")' =[^\n]*(?:\n\t\t[^\n]*|\n(?=\n))*", "", tmdl.replace("\r\n", "\n"))
     linea = re.search(r"(?m)^table hecho_ordenes[^\n]*\n(?:\t[^\n:]+: [^\n]*\n)*", tmdl).end()
-    return tmdl[:linea] + "".join(f"\n\tmeasure '{k}' = {v}\n" for k, v in medidas_nuevas().items()) + tmdl[linea:]
+    return tmdl[:linea] + "".join(f"\n\tmeasure '{k}' = {v}\n" for k, v in {**medidas_nuevas(), **medidas_historia()}.items()) + tmdl[linea:]
 ruta = f"/v1/workspaces/{ws}/semanticModels/{modelo}"
 d = c.post(ruta + "/getDefinition", lro_wait=True).json()["definition"]
 for p_ in d["parts"]:
