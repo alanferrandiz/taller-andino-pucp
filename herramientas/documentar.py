@@ -3,6 +3,7 @@ el portafolio (docs/) y la aplicación (app/templates/). El código que muestran
 Uso, desde la raíz del repositorio:  python herramientas/documentar.py
 """
 import ast, json, pathlib, re, shutil, sys, types
+import indice
 from html import escape as e
 R = pathlib.Path(__file__).resolve().parent.parent
 leer = lambda p: (R / p).read_text(encoding="utf-8-sig")
@@ -287,10 +288,8 @@ def aplicacion():
 def principal():
     """Pone las secciones de negocio y costos al inicio de documentacion.html, entre marcas, sin tocar el resto."""
     f = R / "docs/documentacion.html"; t = leer("docs/documentacion.html")
-    t = re.sub(r"<!--negocio-->.*?<!--/negocio-->", "", t, flags=re.S); t = re.sub(r"<!--nav-negocio-->.*?<!--/nav-negocio-->", "", t, flags=re.S)
+    t = re.sub(r"<!--negocio-->.*?<!--/negocio-->", "", t, flags=re.S)
     cuerpo = "".join(f'<section id="{i}"><h2>{md(x)}</h2>{c}</section>' for i, x, c in negocio).replace(IMG, "img/fabric/")
     t = t.replace('<section id="uso">', "<!--negocio-->" + enlaces(cuerpo, True) + "<!--/negocio-->" + '<section id="uso">', 1)
-    nav = "".join(f'<a href="#{i}">{md(x)}</a>' for i, x, _ in negocio)
-    t = t.replace('<a href="#uso">', "<!--nav-negocio-->" + nav + "<!--/nav-negocio-->" + '<a href="#uso">', 1)
     f.write_text(t, encoding="utf-8")
-if __name__ == "__main__": portafolio(); aplicacion(); principal(); print("listo:", ", ".join(x[1] for x in PAGINAS), f"{total:,} filas en el script")
+if __name__ == "__main__": portafolio(); aplicacion(); principal(); indice.main(); print("listo:", ", ".join(x[1] for x in PAGINAS), f"{total:,} filas en el script")

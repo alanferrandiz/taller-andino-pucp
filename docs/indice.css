@@ -1,0 +1,42 @@
+/* Índice lateral, igual en todas las páginas. Lo escribe herramientas/indice.py */
+#indice{position:fixed;inset:0 auto 0 0;width:300px;z-index:20;background:#fff;border-right:1px solid var(--linea);display:flex;flex-direction:column;font-size:15.5px;line-height:1.4}
+#indice a{text-decoration:none}
+#indice .tope{padding:20px 18px 14px;border-bottom:1px solid var(--linea)}
+#indice .casa{font:700 21px/1.2 Bricolage,Figtree,sans-serif;color:var(--tinta)}
+#indice .ya{display:flex;gap:8px;margin:14px 0 16px}
+#indice .ya a{flex:1 1 auto;text-align:center;padding:9px 8px;border-radius:9px;font-weight:700;font-size:14.5px;white-space:nowrap;border:1.5px solid var(--azul);color:#1f41c8}
+#indice .ya a:first-child{background:var(--azul);color:#fff}
+#indice label{display:block;font-weight:650;font-size:14px;margin-bottom:5px}
+#indice input{width:100%;font:inherit;font-size:16px;padding:8px 11px;border:1.5px solid #8b94b5;border-radius:9px;color:var(--tinta);background:#fff}
+#indice input::placeholder{color:#656d8b;font-size:14.5px}
+#indice .arbol{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:10px 10px 30px}
+#indice summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:10px;border-radius:9px;font-weight:700;color:var(--tinta)}
+#indice summary::-webkit-details-marker{display:none}
+#indice summary::before{content:"";width:7px;height:7px;flex:none;margin:0 3px;border:solid var(--suave);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+#indice details[open]>summary::before{transform:rotate(45deg)}
+#indice summary:hover,#indice .arbol a:hover{background:var(--fondo);color:var(--tinta)}
+#indice .aqui>summary{color:#1f41c8}
+#indice details>div{padding:0 0 12px 21px}
+#indice .arbol a{display:block;padding:6px 10px;border-radius:8px;color:#4a5273}
+#indice .arbol a.sub{padding-left:26px;font-size:15px}
+#indice .arbol a[aria-current]{background:#e0e7ff;color:#1a37ad;font-weight:700}
+#indice .arbol span{display:block;padding:12px 10px 3px;font-weight:700;font-size:14px;color:var(--tinta)}
+#indice [hidden]{display:none!important}
+#nada{padding:10px;margin:0;color:var(--suave)}
+#indice :focus-visible,#ver-indice:focus-visible{outline:3px solid var(--ambar);outline-offset:1px}
+#ver-indice{display:none}
+body{padding-left:300px}html{scroll-padding-top:24px}
+.cuerpo{padding-top:44px}
+.hero{padding-left:clamp(20px,4vw,64px);padding-right:clamp(20px,4vw,64px)}
+.paginas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:0 40px}
+.paginas li{border-top:1px solid var(--linea);padding:15px 0;max-width:none}
+.paginas a{display:block;font-weight:700;font-size:19px}.paginas span{color:var(--suave);font-size:16px}
+@media(max-width:1000px){
+body{padding-left:0}html{scroll-padding-top:70px}
+#ver-indice{display:block;position:sticky;top:0;z-index:21;width:100%;padding:14px 20px;border:0;border-bottom:1px solid var(--linea);background:#fff;color:#1f41c8;font:700 17px/1.2 Figtree,sans-serif;text-align:left;cursor:pointer}
+#ver-indice::before{content:"";display:inline-block;width:18px;height:12px;margin-right:12px;border:solid currentColor;border-width:2px 0;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat}
+#indice{display:none;top:49px;width:100%;border:0}
+.con-indice{overflow:hidden}.con-indice #indice{display:flex}
+#indice .arbol a{padding:10px}
+}
+@media print{#indice,#ver-indice{display:none}body{padding:0}}
